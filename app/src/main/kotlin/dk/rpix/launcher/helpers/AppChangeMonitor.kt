@@ -11,7 +11,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.os.UserHandle
-import androidx.core.content.ContextCompat
 import dk.rpix.launcher.extensions.config
 import dk.rpix.launcher.extensions.isAppInstalled
 
@@ -125,8 +124,14 @@ object AppChangeMonitor {
                 PRIVATE_SPACE_ACTIONS.forEach(::addAction)
             }
         }
-        // sent by the system only, so nobody else needs to reach it
-        ContextCompat.registerReceiver(appContext, profileReceiver, profileChanges, ContextCompat.RECEIVER_NOT_EXPORTED)
+        // Sent by the system only, so nobody else needs to reach it. Before Android 13 the flag is
+        // left out: ContextCompat then needs a permission that Fossify Commons removes from the
+        // manifest, and registering would crash; these broadcasts are protected anyway.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            appContext.registerReceiver(profileReceiver, profileChanges, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            appContext.registerReceiver(profileReceiver, profileChanges)
+        }
         registered = true
     }
 
