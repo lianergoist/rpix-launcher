@@ -1,10 +1,55 @@
 package dk.rpix.launcher.activities
 
+import android.os.Bundle
 import org.fossify.commons.activities.BaseSimpleActivity
+import org.fossify.commons.extensions.baseConfig
+import org.fossify.commons.extensions.getSharedPrefs
+import org.fossify.commons.extensions.isAutoTheme
+import org.fossify.commons.extensions.isSystemInDarkMode
+import org.fossify.commons.helpers.IS_SYSTEM_THEME_ENABLED
+import org.fossify.commons.helpers.isSPlus
+import org.fossify.commons.R as CommonsR
 import dk.rpix.launcher.R
 import dk.rpix.launcher.helpers.REPOSITORY_NAME
 
 open class SimpleActivity : BaseSimpleActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        followSystemThemeBeforeAndroid12()
+        super.onCreate(savedInstanceState)
+    }
+
+    /**
+     * Before Android 12, Commons turns its system theme off by default, which leaves its dark default
+     * colors whatever the phone uses. Unless the user has chosen a theme, the colors follow the
+     * phone's light or dark mode instead, as Commons' auto theme does. A launcher seldom starts
+     * through its splash screen, where Commons sets those colors, so they are set here; a change of
+     * the phone's mode recreates the activity.
+     */
+    private fun followSystemThemeBeforeAndroid12() {
+        if (isSPlus()) {
+            return
+        }
+
+        baseConfig.apply {
+            val hasChosenTheme = getSharedPrefs().contains(IS_SYSTEM_THEME_ENABLED) ||
+                textColor != getColor(CommonsR.color.default_text_color) ||
+                backgroundColor != getColor(CommonsR.color.default_background_color)
+            if (!hasChosenTheme) {
+                isSystemThemeEnabled = true
+            }
+
+            if (isAutoTheme()) {
+                if (isSystemInDarkMode()) {
+                    textColor = getColor(CommonsR.color.theme_dark_text_color)
+                    backgroundColor = getColor(CommonsR.color.theme_dark_background_color)
+                } else {
+                    textColor = getColor(CommonsR.color.theme_light_text_color)
+                    backgroundColor = getColor(CommonsR.color.theme_light_background_color)
+                }
+            }
+        }
+    }
+
     override fun getAppIconIDs() = arrayListOf(
         R.mipmap.ic_launcher_red,
         R.mipmap.ic_launcher_pink,
