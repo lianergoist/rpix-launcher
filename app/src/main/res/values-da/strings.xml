@@ -40,6 +40,8 @@
     <string name="private_space_unlock">Lås op</string>
     <string name="private_space_settings">Indstillinger for privat område</string>
     <!-- Grid per orientation -->
+    <string name="portrait_row_count">Antal rækker i portræt</string>
+    <string name="portrait_column_count">Antal kolonner i portræt</string>
     <string name="landscape_row_count">Antal rækker i landskab</string>
     <string name="landscape_column_count">Antal kolonner i landskab</string>
     <string name="allow_rotation">Tillad drejning</string>
