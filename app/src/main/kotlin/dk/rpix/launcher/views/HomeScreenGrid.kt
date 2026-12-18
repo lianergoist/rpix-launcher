@@ -1475,6 +1475,28 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
         }
     }
 
+    /**
+     * In landscape the icons keep the size they have in portrait, with more room around them, so
+     * that they take no more of the shorter height; they are smaller only where that does not
+     * fit. The portrait grid area is taken as this one turned, which is close enough.
+     */
+    private fun portraitIconSize(): Int {
+        if (!context.isLandscape) {
+            return maxIconSize
+        }
+
+        val portrait = context.config.homeGrid(landscape = false)
+        val iconSideMargin = context.resources.getDimension(R.dimen.icon_side_margin)
+        return GridLayout.calculate(
+            width = getFakeHeight(),
+            height = getFakeWidth(),
+            columnCount = portrait.columns,
+            rowCount = portrait.rows,
+            baseIconMargin = GridLayout.baseIconMargin(iconSideMargin, portrait.columns),
+            maxIconSize = maxIconSize,
+        ).iconSize
+    }
+
     private fun fillCellSizes() {
         val layout = GridLayout.calculate(
             width = getFakeWidth(),
@@ -1482,7 +1504,7 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
             columnCount = columnCount,
             rowCount = rowCount,
             baseIconMargin = baseIconMargin,
-            maxIconSize = maxIconSize
+            maxIconSize = min(maxIconSize, portraitIconSize())
         )
         cellWidth = layout.cellWidth
         cellHeight = layout.cellHeight
