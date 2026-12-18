@@ -560,12 +560,16 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
         gridItems.removeIf { it.id == item.id }
     }
 
-    private fun removeItemFromHomeScreen(item: HomeScreenGridItem) {
+    /**
+     * Removes [item] from the orientation shown. A widget stays in the other orientation until it
+     * is removed there too, unless [everywhere] is true.
+     */
+    private fun removeItemFromHomeScreen(item: HomeScreenGridItem, everywhere: Boolean = false) {
         val id = item.id
         val parentId = item.parentId
         val shown = orientationBit(context.isLandscape)
-        // a widget removed in one orientation stays in the other, until it is removed there too
-        val keptInOtherOrientation = item.type == ITEM_TYPE_WIDGET && (item.removedFrom or shown) != ORIENTATION_BOTH
+        val keptInOtherOrientation = item.type == ITEM_TYPE_WIDGET && !everywhere &&
+            (item.removedFrom or shown) != ORIENTATION_BOTH
         if (id != null && keptInOtherOrientation) {
             context.homeRepository.write { removeFromOrientation(id, shown) }
         } else if (id != null) {
@@ -577,7 +581,11 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
         }
 
         if (item.type == ITEM_TYPE_WIDGET) {
-            widgets.rebindEnded(item)
+            // a widget deleted everywhere stays marked as being bound: a snapshot from before the
+            // deletion must not bind it again
+            if (!everywhere) {
+                widgets.rebindEnded(item)
+            }
             if (keptInOtherOrientation) {
                 widgets.removeView(item.widgetId)
             } else {
@@ -1113,8 +1121,23 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
         redrawGrid()
     }
 
+    // the widget whose bind dialog or configure screen is open; one at a time, as the activity
+    // keeps one callback for each, and the others wait in bindQueue
+    private var bindingItemId: Long? = null
+    private val bindQueue = ArrayDeque<HomeScreenGridItem>()
+
     private fun bindWidget(item: HomeScreenGridItem) {
         if (item.outOfBounds()) {
+            return
+        }
+
+        val itemId = item.id!!
+        // until it is placed or removed, a snapshot must not start a second binding
+        widgets.rebindStarted(item)
+        if (bindingItemId != null) {
+            if (bindingItemId != itemId && bindQueue.none { it.id == itemId }) {
+                bindQueue.addLast(item)
+            }
             return
         }
 
@@ -1122,43 +1145,53 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
         val appWidgetProviderInfo = widgets.providerOf(item)
         if (appWidgetProviderInfo == null) {
             widgets.rebindEnded(item)
-        } else {
-            // until it is placed or removed, a snapshot must not start a second binding
-            widgets.rebindStarted(item)
-            item.widgetId = appWidgetHost.allocateAppWidgetId()
-            val widgetId = item.widgetId
-            val itemId = item.id!!
-            context.homeRepository.write { updateWidgetId(widgetId, itemId) }
+            bindNextWidget()
+            return
+        }
 
-            activity.handleWidgetBinding(
-                appWidgetManager = appWidgetManager,
-                appWidgetId = item.widgetId,
-                appWidgetInfo = appWidgetProviderInfo
-            ) { canBind ->
-                if (canBind) {
-                    if (appWidgetProviderInfo.configure != null) {
-                        activity.handleWidgetConfigureScreen(
-                            appWidgetHost = appWidgetHost,
-                            appWidgetId = item.widgetId
-                        ) { success ->
-                            if (success) {
-                                placeAppWidget(appWidgetProviderInfo, item)
-                            } else {
-                                removeItemFromHomeScreen(item)
-                            }
-                        }
-                    } else {
-                        placeAppWidget(appWidgetProviderInfo, item)
-                    }
-                } else {
-                    removeItemFromHomeScreen(item)
-                }
+        bindingItemId = itemId
+        // an unbound ID of this item alone is given back, else every new binding leaks one
+        val oldWidgetId = item.widgetId
+        if (oldWidgetId != -1 && loadedItems.orEmpty().none { it.id != itemId && it.widgetId == oldWidgetId }) {
+            appWidgetHost.deleteAppWidgetId(oldWidgetId)
+        }
+        val widgetId = appWidgetHost.allocateAppWidgetId()
+        item.widgetId = widgetId
+        context.homeRepository.write { updateWidgetId(widgetId, itemId) }
 
-                if (pager.isOutsideOfPageRange()) {
-                    prevPage(redraw = true)
-                }
+        activity.handleWidgetBinding(
+            appWidgetManager = appWidgetManager,
+            appWidgetId = widgetId,
+            appWidgetInfo = appWidgetProviderInfo
+        ) { canBind ->
+            if (canBind && appWidgetProviderInfo.configure != null) {
+                activity.handleWidgetConfigureScreen(
+                    appWidgetHost = appWidgetHost,
+                    appWidgetId = widgetId
+                ) { success -> bindingEnded(item, appWidgetProviderInfo, placed = success) }
+            } else {
+                bindingEnded(item, appWidgetProviderInfo, placed = canBind)
             }
         }
+    }
+
+    private fun bindingEnded(item: HomeScreenGridItem, provider: AppWidgetProviderInfo, placed: Boolean) {
+        if (placed) {
+            placeAppWidget(provider, item)
+        } else {
+            // a widget that cannot be bound is shown in no orientation: it goes, with its ID
+            removeItemFromHomeScreen(item, everywhere = true)
+        }
+
+        if (pager.isOutsideOfPageRange()) {
+            prevPage(redraw = true)
+        }
+        bindingItemId = null
+        bindNextWidget()
+    }
+
+    private fun bindNextWidget() {
+        bindQueue.removeFirstOrNull()?.let { bindWidget(it) }
     }
 
     private fun placeAppWidget(
