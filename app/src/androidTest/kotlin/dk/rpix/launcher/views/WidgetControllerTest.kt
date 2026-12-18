@@ -1,9 +1,11 @@
 package dk.rpix.launcher.views
 
+import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.Context
+import android.os.Build
 import android.util.Size
 import android.widget.FrameLayout
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -31,11 +33,9 @@ import org.junit.runner.RunWith
  *
  * The widget is [TestWidgetProvider] of the test APK, and nothing is written to the database.
  *
- * Binding needs the launcher to be allowed to bind widgets. Without that the tests are skipped;
- * allow it for the run, and take it back afterwards:
- *
- *     adb shell cmd appwidget grantbind --package dk.rpix.launcher.debug --user 0
- *     adb shell cmd appwidget revokebind --package dk.rpix.launcher.debug --user 0
+ * Binding borrows the shell's BIND_APPWIDGET permission for the call (Android 10 and later), so
+ * no dialog and no lasting grant is needed. On older Android the launcher must be allowed to bind
+ * widgets, or the tests are skipped.
  */
 @RunWith(AndroidJUnit4::class)
 class WidgetControllerTest {
@@ -64,11 +64,23 @@ class WidgetControllerTest {
 
     private fun onMain(block: () -> Unit) = instrumentation.runOnMainSync(block)
 
+    private fun bind(widgetId: Int): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            return manager.bindAppWidgetIdIfAllowed(widgetId, provider.provider)
+        }
+        val automation = instrumentation.uiAutomation
+        automation.adoptShellPermissionIdentity(Manifest.permission.BIND_APPWIDGET)
+        return try {
+            manager.bindAppWidgetIdIfAllowed(widgetId, provider.provider)
+        } finally {
+            automation.dropShellPermissionIdentity()
+        }
+    }
+
     private fun boundWidget(id: Long, left: Int = 0, top: Int = 0): HomeScreenGridItem {
         val widgetId = host.allocateAppWidgetId()
         allocated += widgetId
-        val bound = manager.bindAppWidgetIdIfAllowed(widgetId, provider.provider)
-        assumeTrue("The launcher may not bind widgets; see the class comment", bound)
+        assumeTrue("The launcher may not bind widgets; see the class comment", bind(widgetId))
         return HomeScreenGridItem(
             id = id, left = left, top = top, right = left + 1, bottom = top, page = 0,
             packageName = provider.provider.packageName, activityName = "", title = "",
