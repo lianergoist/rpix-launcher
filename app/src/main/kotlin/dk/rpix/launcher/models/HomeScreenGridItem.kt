@@ -7,6 +7,7 @@ import android.graphics.Point
 import android.graphics.drawable.Drawable
 import androidx.room.*
 import dk.rpix.launcher.helpers.ITEM_TYPE_ICON
+import dk.rpix.launcher.helpers.ORIENTATION_PORTRAIT
 import dk.rpix.launcher.helpers.OWN_USER
 import dk.rpix.launcher.helpers.userSuffix
 
@@ -37,6 +38,16 @@ data class HomeScreenGridItem(
     @Ignore var heightCells: Int = 1,
     // the user the app or shortcut belongs to, see OWN_USER
     @ColumnInfo(name = "user_serial", defaultValue = "0") var userSerial: Long = OWN_USER,
+
+    // a widget has cells of its own in landscape; see WidgetPlacement
+    @ColumnInfo(name = "landscape_left", defaultValue = "-1") var landscapeLeft: Int = -1,
+    @ColumnInfo(name = "landscape_top", defaultValue = "-1") var landscapeTop: Int = -1,
+    @ColumnInfo(name = "landscape_right", defaultValue = "-1") var landscapeRight: Int = -1,
+    @ColumnInfo(name = "landscape_bottom", defaultValue = "-1") var landscapeBottom: Int = -1,
+    @ColumnInfo(name = "landscape_page", defaultValue = "0") var landscapePage: Int = 0,
+    // the orientations a widget was placed in by the user, and those it was removed from
+    @ColumnInfo(name = "placed_in", defaultValue = "$ORIENTATION_PORTRAIT") var placedIn: Int = ORIENTATION_PORTRAIT,
+    @ColumnInfo(name = "removed_from", defaultValue = "0") var removedFrom: Int = 0,
 ) {
     constructor() : this(null, -1, -1, -1, -1, 0, "", "", "", ITEM_TYPE_ICON, "", -1, "", null, false, null, null, null, null, 1, 1)
 
@@ -71,4 +82,5 @@ data class HomeScreenGridItem(
     fun getItemIdentifier() = "$packageName/$activityName${userSuffix(userSerial)}"
 
     fun getTopLeft(rowCount: Int) = Point(left, getDockAdjustedTop(rowCount))
+
 }

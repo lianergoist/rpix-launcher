@@ -57,6 +57,7 @@ import dk.rpix.launcher.activities.MainActivity
 import dk.rpix.launcher.databinding.HomeScreenGridBinding
 import dk.rpix.launcher.extensions.config
 import dk.rpix.launcher.extensions.homeGrid
+import dk.rpix.launcher.extensions.isLandscape
 import dk.rpix.launcher.extensions.getDrawableForPackageName
 import dk.rpix.launcher.extensions.getHomeIconDrawable
 import dk.rpix.launcher.helpers.HomeSnapshot
@@ -74,6 +75,14 @@ import dk.rpix.launcher.helpers.OWN_USER
 import dk.rpix.launcher.helpers.GridLayout
 import dk.rpix.launcher.helpers.ITEM_TYPE_ICON
 import dk.rpix.launcher.helpers.ITEM_TYPE_SHORTCUT
+import dk.rpix.launcher.helpers.ORIENTATION_BOTH
+import dk.rpix.launcher.helpers.WidgetPlacement
+import dk.rpix.launcher.helpers.WidgetToPlace
+import dk.rpix.launcher.helpers.ownCells
+import dk.rpix.launcher.helpers.placeIn
+import dk.rpix.launcher.helpers.portraitCells
+import dk.rpix.launcher.helpers.sourceCells
+import dk.rpix.launcher.helpers.orientationBit
 import dk.rpix.launcher.helpers.ITEM_TYPE_WIDGET
 import dk.rpix.launcher.helpers.WidgetProviders
 import dk.rpix.launcher.models.HomeScreenGridItem
@@ -165,6 +174,8 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
     private val snapshotLoader = Executors.newSingleThreadExecutor { Thread(it, "home-snapshot-loader") }
     private var stopObservingHome: (() -> Unit)? = null
     private var waitingItems: List<HomeScreenGridItem>? = null
+    // the items of the last snapshot as stored, before they were placed for the orientation
+    private var loadedItems: List<HomeScreenGridItem>? = null
     private var iconSize = 0
 
     private val pager = AnimatedGridPager(
@@ -374,10 +385,66 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
                 }
 
             post {
-                waitingItems = items
+                loadedItems = items
+                waitingItems = forThisOrientation(items)
                 showWaitingItems()
             }
         }
+    }
+
+    /**
+     * The items as this orientation shows them: every widget gets its cells for this orientation
+     * and the grid shown now, see [WidgetPlacement], and a widget removed from it is left out.
+     */
+    private fun forThisOrientation(items: List<HomeScreenGridItem>): List<HomeScreenGridItem> {
+        val landscape = context.isLandscape
+        val shown = orientationBit(landscape)
+        val widgets = items.filter { it.type == ITEM_TYPE_WIDGET && it.id != null && it.removedFrom and shown == 0 }
+        val taken = items
+            .filter { it.type != ITEM_TYPE_WIDGET && it.parentId == null && !it.docked }
+            .map { it.portraitCells() }
+        val placed = WidgetPlacement.place(
+            widgets = widgets.map { WidgetToPlace(it.id!!, it.ownCells(landscape), it.sourceCells(landscape)) },
+            taken = taken,
+            columns = columnCount,
+            rows = rowCount - 1,
+        )
+
+        return items.mapNotNull { item ->
+            val cells = placed[item.id]
+            when {
+                item.type != ITEM_TYPE_WIDGET -> item
+                cells == null -> null
+                else -> item.copy(
+                    left = cells.left,
+                    top = cells.top,
+                    right = cells.right,
+                    bottom = cells.bottom,
+                    page = cells.page,
+                )
+            }
+        }
+    }
+
+    /** Places the loaded items again, after the orientation or the grid changed. */
+    private fun showForThisOrientation() {
+        val items = loadedItems ?: return
+        waitingItems = forThisOrientation(items)
+        showWaitingItems()
+    }
+
+    // a page may still hold widgets that are placed on it in the other orientation
+    private fun isPageUsedInOtherOrientation(page: Int): Boolean {
+        val other = !context.isLandscape
+        return loadedItems.orEmpty().any {
+            it.type == ITEM_TYPE_WIDGET && it.removedFrom and orientationBit(other) == 0 &&
+                it.ownCells(other)?.page == page
+        }
+    }
+
+    /** Stores the cells the widget [item] has now as its own in the orientation shown. */
+    private fun storeWidgetPosition(item: HomeScreenGridItem) {
+        context.homeRepository.updateWidgetPosition(item, landscape = context.isLandscape)
     }
 
     /**
@@ -440,6 +507,7 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
             }
 
             fillCellSizes()
+            showForThisOrientation()
             widgets.sync(gridItems)
             widgets.allViews.forEach { it.requestLayout() }
             redrawGrid()
@@ -456,6 +524,7 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
                 GridLayout.baseIconMargin(context.resources.getDimension(R.dimen.icon_side_margin), columnCount)
             // the views are made again for the new cells; the widget IDs stay
             widgets.clear()
+            showForThisOrientation()
             syncWidgets()
             redrawGrid()
         }
@@ -487,14 +556,19 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
     }
 
     fun removeWidget(item: HomeScreenGridItem) {
-        removeItemFromHomeScreen(item)
+        removeItemFromHomeScreen(currentCopyOf(item))
         gridItems.removeIf { it.id == item.id }
     }
 
     private fun removeItemFromHomeScreen(item: HomeScreenGridItem) {
         val id = item.id
         val parentId = item.parentId
-        if (id != null) {
+        val shown = orientationBit(context.isLandscape)
+        // a widget removed in one orientation stays in the other, until it is removed there too
+        val keptInOtherOrientation = item.type == ITEM_TYPE_WIDGET && (item.removedFrom or shown) != ORIENTATION_BOTH
+        if (id != null && keptInOtherOrientation) {
+            context.homeRepository.write { removeFromOrientation(id, shown) }
+        } else if (id != null) {
             context.homeRepository.write { deleteById(id) }
             if (parentId != null) {
                 gridItems.removeIf { it.id == id }
@@ -504,7 +578,11 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
 
         if (item.type == ITEM_TYPE_WIDGET) {
             widgets.rebindEnded(item)
-            widgets.release(item.widgetId)
+            if (keptInOtherOrientation) {
+                widgets.removeView(item.widgetId)
+            } else {
+                widgets.release(item.widgetId)
+            }
         }
 
         if (
@@ -687,7 +765,7 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
                         }
                     }
 
-                context.homeRepository.updatePosition(item, docked = false, parentId = null)
+                storeWidgetPosition(item)
             }
 
             widgetView.ignoreTouches = true
@@ -992,14 +1070,12 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
 
             // store the new widget at creating it, else just move the existing one
             if (widgetItem.id == null) {
+                // placed in this orientation; the other one starts from the same cells
+                widgetItem.placedIn = 0
+                widgetItem.placeIn(context.isLandscape, widgetItem.portraitCells())
                 context.homeRepository.insert(widgetItem) { bindWidget(it) }
             } else {
-                context.homeRepository.updatePosition(
-                    widgetItem,
-                    page = pager.getCurrentPage(),
-                    docked = false,
-                    parentId = null
-                )
+                storeWidgetPosition(widgetItem)
                 val widgetView = widgets.viewFor(widgetItem.widgetId)
                 if (widgetView != null && !widgetItem.outOfBounds()) {
                     post {
@@ -1132,11 +1208,12 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
         return Size(widgetWidth, widgetHeight)
     }
 
+    // A widget fills its cells, so it starts at the corner of its top left cell: the cell's Rect
+    // is narrowed to a square for icons, and that inset pushed wide widgets past the right edge
     private fun calculateWidgetPos(topLeft: Point): Point {
-        val cell = cells[topLeft]!!
         return Point(
-            cell.left + sideMargins.left,
-            cell.top + sideMargins.top
+            topLeft.x * cellWidth + sideMargins.left,
+            topLeft.y * cellHeight + sideMargins.top
         )
     }
 
@@ -1398,6 +1475,28 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
         }
     }
 
+    /**
+     * In landscape the icons keep the size they have in portrait, with more room around them, so
+     * that they take no more of the shorter height; they are smaller only where that does not
+     * fit. The portrait grid area is taken as this one turned, which is close enough.
+     */
+    private fun portraitIconSize(): Int {
+        if (!context.isLandscape) {
+            return maxIconSize
+        }
+
+        val portrait = context.config.homeGrid(landscape = false)
+        val iconSideMargin = context.resources.getDimension(R.dimen.icon_side_margin)
+        return GridLayout.calculate(
+            width = getFakeHeight(),
+            height = getFakeWidth(),
+            columnCount = portrait.columns,
+            rowCount = portrait.rows,
+            baseIconMargin = GridLayout.baseIconMargin(iconSideMargin, portrait.columns),
+            maxIconSize = maxIconSize,
+        ).iconSize
+    }
+
     private fun fillCellSizes() {
         val layout = GridLayout.calculate(
             width = getFakeWidth(),
@@ -1405,7 +1504,7 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
             columnCount = columnCount,
             rowCount = rowCount,
             baseIconMargin = baseIconMargin,
-            maxIconSize = maxIconSize
+            maxIconSize = min(maxIconSize, portraitIconSize())
         )
         cellWidth = layout.cellWidth
         cellHeight = layout.cellHeight
@@ -1641,6 +1740,10 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
     }
 
     private fun deletePage(page: Int) {
+        if (isPageUsedInOtherOrientation(page)) {
+            return
+        }
+
         gridItems.filter { it.page > page }.forEach {
             it.page -= 1
         }

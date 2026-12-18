@@ -57,7 +57,16 @@ data class LayoutBackup(
         val work: Boolean = false,
         /** The icon of a pinned shortcut, as Base64 PNG: Android cannot give it again. */
         val icon: String? = null,
+        /** The cells of a widget in landscape, null while it was never placed there; see WidgetPlacement. */
+        val landscape: Cells? = null,
+        /** False for a widget added in landscape and never placed in portrait. */
+        val placedInPortrait: Boolean = true,
+        val removedFromPortrait: Boolean = false,
+        val removedFromLandscape: Boolean = false,
     )
+
+    @Serializable
+    data class Cells(val left: Int, val top: Int, val right: Int, val bottom: Int, val page: Int)
 
     @Serializable
     enum class Type(val itemType: Int) {
@@ -180,7 +189,12 @@ data class LayoutBackup(
             docked = item.docked,
             parentId = item.parentId,
             userSerial = userSerial,
-        )
+        ).apply {
+            placedIn = if (item.placedInPortrait) ORIENTATION_PORTRAIT else 0
+            item.landscape?.let { placeIn(landscape = true, PageCells(it.page, it.left, it.top, it.right, it.bottom)) }
+            removedFrom = (if (item.removedFromPortrait) ORIENTATION_PORTRAIT else 0) or
+                (if (item.removedFromLandscape) ORIENTATION_LANDSCAPE else 0)
+        }
     }
 
     companion object {
@@ -229,6 +243,12 @@ data class LayoutBackup(
                     shortcutId = item.shortcutId,
                     work = item.userSerial != OWN_USER,
                     icon = item.icon?.let(encodeIcon),
+                    landscape = item.ownCells(landscape = true)?.let {
+                        Cells(it.left, it.top, it.right, it.bottom, it.page)
+                    },
+                    placedInPortrait = item.placedIn and ORIENTATION_PORTRAIT != 0,
+                    removedFromPortrait = item.removedFrom and ORIENTATION_PORTRAIT != 0,
+                    removedFromLandscape = item.removedFrom and ORIENTATION_LANDSCAPE != 0,
                 )
             },
             hiddenIcons = hiddenIcons.map {

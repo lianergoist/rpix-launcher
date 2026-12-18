@@ -29,6 +29,7 @@ import org.fossify.commons.models.RadioItem
 import dk.rpix.launcher.R
 import dk.rpix.launcher.databinding.ActivitySettingsBinding
 import dk.rpix.launcher.extensions.config
+import dk.rpix.launcher.extensions.ignoresOrientationLock
 import dk.rpix.launcher.helpers.MAX_COLUMN_COUNT
 import dk.rpix.launcher.helpers.MAX_ROW_COUNT
 import dk.rpix.launcher.helpers.MIN_COLUMN_COUNT
@@ -215,7 +216,10 @@ class SettingsActivity : SimpleActivity() {
             range = MIN_ROW_COUNT..MAX_ROW_COUNT,
             plurals = org.fossify.commons.R.plurals.row_counts,
             get = { config.homeRowCount },
-            set = { config.homeRowCount = it },
+            set = {
+                config.keepLandscapeGrid()
+                config.homeRowCount = it
+            },
         )
     }
 
@@ -226,7 +230,10 @@ class SettingsActivity : SimpleActivity() {
             range = MIN_COLUMN_COUNT..MAX_COLUMN_COUNT,
             plurals = org.fossify.commons.R.plurals.column_counts,
             get = { config.homeColumnCount },
-            set = { config.homeColumnCount = it },
+            set = {
+                config.keepLandscapeGrid()
+                config.homeColumnCount = it
+            },
         )
     }
 
@@ -286,7 +293,20 @@ class SettingsActivity : SimpleActivity() {
         binding.settingsAllowRotationHolder.setOnClickListener {
             binding.settingsAllowRotation.toggle()
             config.allowRotation = binding.settingsAllowRotation.isChecked
+            showGridsPerOrientation()
         }
+        showGridsPerOrientation()
+    }
+
+    // the landscape counts are shown where the home screen can be in landscape
+    private fun showGridsPerOrientation() {
+        val rotates = config.allowRotation || ignoresOrientationLock
+        binding.settingsLandscapeRowCountHolder.beVisibleIf(rotates)
+        binding.settingsLandscapeColumnCountHolder.beVisibleIf(rotates)
+        val rowLabel = if (rotates) R.string.portrait_row_count else org.fossify.commons.R.string.row_count
+        val columnLabel = if (rotates) R.string.portrait_column_count else org.fossify.commons.R.string.column_count
+        binding.settingsHomeScreenRowCountLabel.setText(rowLabel)
+        binding.settingsHomeScreenColumnCountLabel.setText(columnLabel)
     }
 
     private fun setupShowHomeAppLabels() {
