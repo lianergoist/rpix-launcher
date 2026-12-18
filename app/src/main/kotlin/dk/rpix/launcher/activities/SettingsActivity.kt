@@ -19,7 +19,6 @@ import android.os.Bundle
 import android.view.View
 import android.widget.TextView
 import org.fossify.commons.dialogs.RadioGroupDialog
-import org.fossify.commons.extensions.beGoneIf
 import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.updateTextColors
@@ -289,9 +288,7 @@ class SettingsActivity : SimpleActivity() {
         setupLandscapeColumnCount()
     }
 
-    // where the system rotates the home screen anyway, the switch would do nothing
     private fun setupAllowRotation() {
-        binding.settingsAllowRotationHolder.beGoneIf(ignoresOrientationLock)
         binding.settingsAllowRotation.isChecked = config.allowRotation
         binding.settingsAllowRotationHolder.setOnClickListener {
             binding.settingsAllowRotation.toggle()
@@ -301,7 +298,7 @@ class SettingsActivity : SimpleActivity() {
         showGridsPerOrientation()
     }
 
-    // the landscape counts are shown only where the home screen can be in landscape
+    // the landscape counts are shown where the home screen can be in landscape
     private fun showGridsPerOrientation() {
         val rotates = config.allowRotation || ignoresOrientationLock
         binding.settingsLandscapeRowCountHolder.beVisibleIf(rotates)

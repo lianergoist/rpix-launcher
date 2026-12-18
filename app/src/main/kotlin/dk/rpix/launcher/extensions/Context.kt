@@ -43,8 +43,9 @@ val Context.isLandscape: Boolean
     get() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
 /**
- * Whether the system ignores the app's orientation lock: Android 16 does so on large screens
- * (smallest width 600dp and up) for apps that target it, so the home screen rotates anyway.
+ * Whether the system may ignore the app's orientation lock: Android 16 can do so on large screens
+ * (smallest width 600dp and up) for apps that target it, so the home screen may turn to landscape
+ * even while rotation is not allowed. Some systems still keep the lock while auto-rotate is off.
  */
 val Context.ignoresOrientationLock: Boolean
     get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA &&
