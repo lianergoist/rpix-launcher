@@ -1132,11 +1132,12 @@ class HomeScreenGrid(context: Context, attrs: AttributeSet, defStyle: Int) :
         return Size(widgetWidth, widgetHeight)
     }
 
+    // A widget fills its cells, so it starts at the corner of its top left cell: the cell's Rect
+    // is narrowed to a square for icons, and that inset pushed wide widgets past the right edge
     private fun calculateWidgetPos(topLeft: Point): Point {
-        val cell = cells[topLeft]!!
         return Point(
-            cell.left + sideMargins.left,
-            cell.top + sideMargins.top
+            topLeft.x * cellWidth + sideMargins.left,
+            topLeft.y * cellHeight + sideMargins.top
         )
     }
 
