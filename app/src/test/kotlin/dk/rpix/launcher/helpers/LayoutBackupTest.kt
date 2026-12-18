@@ -62,6 +62,30 @@ class LayoutBackupTest {
     }
 
     @Test
+    fun aWidgetKeepsItsPlacesInBothOrientations() {
+        val widget = item(1, type = ITEM_TYPE_WIDGET, widgetId = 42, left = 0, top = 0).apply {
+            right = 2
+            bottom = 1
+            placeIn(landscape = true, PageCells(page = 1, left = 4, top = 0, right = 7, bottom = 2))
+            removedFrom = ORIENTATION_PORTRAIT
+        }
+        val backup = backupOf(widget)
+        val restored = LayoutBackup.fromJson(backup.toJson()).restoreAll().items.single()
+
+        assertEquals(PageCells(0, 0, 0, 2, 1), restored.portraitCells())
+        assertEquals(PageCells(1, 4, 0, 7, 2), restored.ownCells(landscape = true))
+        assertEquals(ORIENTATION_BOTH, restored.placedIn)
+        assertEquals(ORIENTATION_PORTRAIT, restored.removedFrom)
+    }
+
+    @Test
+    fun aWidgetOfAnOlderBackupCountsAsPlacedInPortrait() {
+        val restored = backupOf(item(1, type = ITEM_TYPE_WIDGET, widgetId = 42)).restoreAll().items.single()
+        assertEquals(ORIENTATION_PORTRAIT, restored.placedIn)
+        assertEquals(0, restored.removedFrom)
+    }
+
+    @Test
     fun appsThatAreNotInstalledAreLeftOut() {
         val restored = backupOf(item(1), item(2)).restoreAll(notInstalled = setOf("pkg.2"))
         assertEquals(listOf(1L), restored.items.map { it.id })

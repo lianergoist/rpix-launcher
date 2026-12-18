@@ -5,6 +5,9 @@ import dk.rpix.launcher.helpers.FolderChild
 import dk.rpix.launcher.helpers.FolderRules
 import dk.rpix.launcher.helpers.FolderTidy
 import dk.rpix.launcher.helpers.ITEM_TYPE_FOLDER
+import dk.rpix.launcher.helpers.ORIENTATION_LANDSCAPE
+import dk.rpix.launcher.helpers.ORIENTATION_PORTRAIT
+import dk.rpix.launcher.helpers.PageCells
 import dk.rpix.launcher.models.HomeScreenGridItem
 
 @Dao
@@ -70,7 +73,45 @@ interface HomeScreenGridItemsDao {
     fun updateFolderPlace(id: Long, place: Int)
 
     @Query("UPDATE home_screen_grid_items SET `page` = `page` + :shiftBy WHERE `page` > :shiftFrom")
-    fun shiftPage(shiftFrom: Int, shiftBy: Int)
+    fun shiftPortraitPage(shiftFrom: Int, shiftBy: Int)
+
+    @Query(
+        "UPDATE home_screen_grid_items SET landscape_page = landscape_page + :shiftBy " +
+            "WHERE landscape_page > :shiftFrom AND placed_in & $ORIENTATION_LANDSCAPE != 0"
+    )
+    fun shiftLandscapePage(shiftFrom: Int, shiftBy: Int)
+
+    /** Moves the items on the pages after [shiftFrom] by [shiftBy] pages, in both orientations. */
+    @Transaction
+    fun shiftPage(shiftFrom: Int, shiftBy: Int) {
+        shiftPortraitPage(shiftFrom, shiftBy)
+        shiftLandscapePage(shiftFrom, shiftBy)
+    }
+
+    @Query(
+        "UPDATE home_screen_grid_items SET `left` = :left, `top` = :top, `right` = :right, " +
+            "`bottom` = :bottom, `page` = :page, placed_in = placed_in | $ORIENTATION_PORTRAIT WHERE id = :id"
+    )
+    fun updatePortraitCells(left: Int, top: Int, right: Int, bottom: Int, page: Int, id: Long)
+
+    @Query(
+        "UPDATE home_screen_grid_items SET landscape_left = :left, landscape_top = :top, " +
+            "landscape_right = :right, landscape_bottom = :bottom, landscape_page = :page, " +
+            "placed_in = placed_in | $ORIENTATION_LANDSCAPE WHERE id = :id"
+    )
+    fun updateLandscapeCells(left: Int, top: Int, right: Int, bottom: Int, page: Int, id: Long)
+
+    /** Stores [cells] as the widget's own in the orientation. */
+    fun updateWidgetCells(id: Long, cells: PageCells, landscape: Boolean) = with(cells) {
+        if (landscape) {
+            updateLandscapeCells(left, top, right, bottom, page, id)
+        } else {
+            updatePortraitCells(left, top, right, bottom, page, id)
+        }
+    }
+
+    @Query("UPDATE home_screen_grid_items SET removed_from = removed_from | :orientation WHERE id = :id")
+    fun removeFromOrientation(id: Long, orientation: Int)
 
     /** Deletes the app [packageName] of the user [userSerial] from the home screen, and tidies the folders it was in. */
     @Transaction

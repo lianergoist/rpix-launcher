@@ -28,7 +28,7 @@ abstract class AppsDatabase : RoomDatabase() {
 
     companion object {
         /** The current schema version. Raising it needs a migration in [AppsDatabaseMigrations]. */
-        const val VERSION = 6
+        const val VERSION = 7
 
         /** The oldest version a user can have: where Rpix Launcher started. */
         const val BASE_VERSION = 5

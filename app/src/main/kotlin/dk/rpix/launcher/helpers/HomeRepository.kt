@@ -102,6 +102,14 @@ class HomeRepository(
         write { updateItemPosition(left, top, right, bottom, page, docked, parentId, id) }
     }
 
+    /** Stores the cells the widget [item] has now as its own in the orientation; see [WidgetPlacement]. */
+    fun updateWidgetPosition(item: HomeScreenGridItem, landscape: Boolean) {
+        val id = item.id ?: return
+        // the cells it is shown in, those of the orientation shown now
+        val cells = PageCells(item.page, item.left, item.top, item.right, item.bottom)
+        write { updateWidgetCells(id, cells, landscape) }
+    }
+
     /** Inserts [item] and gives it its new ID, then calls [onInserted] on the UI thread. */
     fun insert(item: HomeScreenGridItem, onInserted: (HomeScreenGridItem) -> Unit) {
         call({ insert(item) }) { newId ->
