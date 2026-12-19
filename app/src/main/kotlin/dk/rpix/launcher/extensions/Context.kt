@@ -181,7 +181,7 @@ val Context.drawerIconLoadSize: Int
  * side. In landscape the drawer icons keep this size, with more room around them.
  */
 val Context.portraitDrawerColumnWidth: Int
-    get() = realScreenSize.let { minOf(it.x, it.y) } / config.drawerColumnCount
+    get() = realScreenSize.let { minOf(it.x, it.y) } / config.portraitDrawerColumnCount
 
 // Baked into a bitmap, because the grid draws copies made from the drawable's constant state,
 // which leave out a color filter

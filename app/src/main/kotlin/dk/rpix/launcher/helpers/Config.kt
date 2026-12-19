@@ -1,6 +1,8 @@
 package dk.rpix.launcher.helpers
 
 import android.content.Context
+import android.content.res.Configuration
+import android.content.res.Resources
 import androidx.core.content.edit
 import org.fossify.commons.helpers.BaseConfig
 import dk.rpix.launcher.R
@@ -72,6 +74,27 @@ class Config(context: Context) : BaseConfig(context) {
     var drawerColumnCount: Int
         get() = prefs.getInt(DRAWER_COLUMN_COUNT, context.resources.getInteger(R.integer.portrait_column_count))
         set(drawerColumnCount) = prefs.edit().putInt(DRAWER_COLUMN_COUNT, drawerColumnCount).apply()
+
+    /**
+     * The number of columns in the app drawer in portrait. Unless one was chosen, its default
+     * depends on the screen width, so in landscape it is read as it would be in portrait.
+     */
+    val portraitDrawerColumnCount: Int
+        get() = prefs.getInt(DRAWER_COLUMN_COUNT, portraitResources().getInteger(R.integer.portrait_column_count))
+
+    private fun portraitResources(): Resources {
+        val current = context.resources.configuration
+        if (current.orientation != Configuration.ORIENTATION_LANDSCAPE) {
+            return context.resources
+        }
+
+        val portrait = Configuration(current).apply {
+            orientation = Configuration.ORIENTATION_PORTRAIT
+            screenWidthDp = current.screenHeightDp
+            screenHeightDp = current.screenWidthDp
+        }
+        return context.createConfigurationContext(portrait).resources
+    }
 
     var showSearchBar: Boolean
         get() = prefs.getBoolean(SHOW_SEARCH_BAR, true)
