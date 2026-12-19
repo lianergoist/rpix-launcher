@@ -74,6 +74,7 @@ import dk.rpix.launcher.extensions.handleGridItemPopupMenu
 import dk.rpix.launcher.extensions.hiddenIconsDB
 import dk.rpix.launcher.extensions.homeScreenGridItemsDB
 import dk.rpix.launcher.extensions.isDefaultLauncher
+import dk.rpix.launcher.extensions.portraitDrawerColumnWidth
 import dk.rpix.launcher.extensions.launchApp
 import dk.rpix.launcher.extensions.launchAppInfo
 import dk.rpix.launcher.extensions.launchersDB
@@ -921,7 +922,7 @@ class MainActivity : SimpleActivity(), FlingListener, AppChangeMonitor.Listener 
         mLongPressedIcon = gridItem
         mLongPressedCanDrag = !(isOnAllAppsFragment && Profiles.isPrivateSpace(this, gridItem.userSerial))
         val anchorY = if (isOnAllAppsFragment || gridItem.type == ITEM_TYPE_WIDGET) {
-            val iconSize = realScreenSize.x / config.drawerColumnCount
+            val iconSize = portraitDrawerColumnWidth
             y - iconSize / 2f
         } else {
             val clickableRect = binding.homeScreenGrid.root.getClickableRect(gridItem)
