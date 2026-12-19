@@ -49,8 +49,6 @@
     <string name="landscape_row_count">Number of rows in landscape</string>
     <string name="landscape_column_count">Number of columns in landscape</string>
     <string name="allow_rotation">Allow rotation</string>
-    <string name="taskbar">Taskbar…</string>
-    <string name="taskbar_summary">Set in the system\'s settings</string>
     <!-- Layout backup -->
     <string name="export_layout">Export home screen</string>
     <string name="import_layout">Import home screen</string>

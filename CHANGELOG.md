@@ -6,7 +6,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
-- A "Taskbar…" entry in the settings opens the system's taskbar settings, on systems that have such a page (Lenovo's ZUI); the taskbar belongs to the system's own launcher, so no other launcher can turn it on or off
 - Apps of a work profile are shown in the app drawer, with the work badge, and can be put on the home screen, started, hidden and uninstalled from the work profile only
 - A private space (Android 15 and later, with Rpix as the default launcher) has its own section at the end of the app drawer, which can be locked and unlocked there; while it is locked none of its apps show, in a search neither
 - Widgets of a work profile can be added to the home screen, when the work profile's admin allows them

@@ -9,13 +9,11 @@ import dk.rpix.launcher.helpers.IconPackInfo
 import dk.rpix.launcher.helpers.IconPacks
 import dk.rpix.launcher.helpers.LayoutBackup
 import dk.rpix.launcher.helpers.LayoutBackups
-import dk.rpix.launcher.helpers.SystemTaskbar
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.extensions.showErrorToast
 import android.annotation.SuppressLint
 import android.app.admin.DevicePolicyManager
-import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
@@ -77,7 +75,6 @@ class SettingsActivity : SimpleActivity() {
         setupShowDrawerAppLabels()
         setupGridCounts()
         setupAllowRotation()
-        setupTaskbar()
         setupShowHomeAppLabels()
         setupLanguage()
         setupManageHiddenIcons()
@@ -303,18 +300,6 @@ class SettingsActivity : SimpleActivity() {
             showGridsPerOrientation()
         }
         showGridsPerOrientation()
-    }
-
-    private fun setupTaskbar() {
-        val intent = SystemTaskbar.settingsIntent(this)
-        binding.settingsTaskbarHolder.beVisibleIf(intent != null)
-        binding.settingsTaskbarHolder.setOnClickListener {
-            try {
-                startActivity(intent)
-            } catch (e: ActivityNotFoundException) {
-                toast(org.fossify.commons.R.string.no_app_found)
-            }
-        }
     }
 
     // the landscape counts are shown where the home screen can be in landscape
