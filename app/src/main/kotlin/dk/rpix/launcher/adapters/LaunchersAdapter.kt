@@ -73,13 +73,15 @@ class LaunchersAdapter(
         }
     }
 
+    override fun submitList(list: MutableList<DrawerEntry>?) = submitList(list, null)
+
     @SuppressLint("NotifyDataSetChanged")
-    override fun submitList(list: MutableList<DrawerEntry>?) {
+    override fun submitList(list: List<DrawerEntry>?, commitCallback: Runnable?) {
         if (calculateIconWidth()) {
             // e.g. after a rotation the shown icons are sized anew, not only the recycled ones
             notifyDataSetChanged()
         }
-        super.submitList(list)
+        super.submitList(list, commitCallback)
     }
 
     /** Returns whether the icon size changed. */
