@@ -4,6 +4,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.result.contract.ActivityResultContracts
 import org.fossify.commons.dialogs.ConfirmationDialog
+import dk.rpix.launcher.dialogs.FindIconPacksDialog
 import dk.rpix.launcher.helpers.IconPackInfo
 import dk.rpix.launcher.helpers.IconPacks
 import dk.rpix.launcher.helpers.LayoutBackup
@@ -37,6 +38,9 @@ import dk.rpix.launcher.helpers.MIN_ROW_COUNT
 import dk.rpix.launcher.receivers.LockDeviceAdminReceiver
 import java.util.Locale
 import kotlin.system.exitProcess
+
+/** The value of the "Find icon packs…" entry in the icon pack list; no package has this name. */
+private const val FIND_ICON_PACKS = "\u0000find"
 
 class SettingsActivity : SimpleActivity() {
 
@@ -397,16 +401,21 @@ class SettingsActivity : SimpleActivity() {
 
     private fun chooseIconPack(packs: List<IconPackInfo>) {
         if (packs.isEmpty()) {
-            toast(R.string.no_icon_packs)
+            FindIconPacksDialog(this, noPacksInstalled = true)
             return
         }
 
         val choices = listOf(IconPackInfo("", getString(R.string.system_icons))) + packs
         val items = ArrayList(choices.mapIndexed { index, pack -> RadioItem(index, pack.label, pack.packageName) })
+        items.add(RadioItem(choices.size, getString(R.string.find_icon_packs_item), FIND_ICON_PACKS))
         val selected = choices.indexOfFirst { it.packageName == config.iconPack }.coerceAtLeast(0)
         RadioGroupDialog(this, items, selected, R.string.icon_pack) {
-            IconPacks.choose(this, it as String)
-            setupIconPack()
+            if (it == FIND_ICON_PACKS) {
+                FindIconPacksDialog(this, noPacksInstalled = false)
+            } else {
+                IconPacks.choose(this, it as String)
+                setupIconPack()
+            }
         }
     }
 
