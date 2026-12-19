@@ -45,6 +45,8 @@
     <string name="landscape_row_count">Antal rækker i landskab</string>
     <string name="landscape_column_count">Antal kolonner i landskab</string>
     <string name="allow_rotation">Tillad rotation</string>
+    <string name="taskbar">Proceslinje…</string>
+    <string name="taskbar_summary">Indstilles i systemets indstillinger</string>
     <!-- Layout backup -->
     <string name="export_layout">Eksportér hjemmeskærm</string>
     <string name="import_layout">Importér hjemmeskærm</string>
