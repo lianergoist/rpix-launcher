@@ -304,7 +304,10 @@ class SettingsActivity : SimpleActivity() {
 
     // the landscape counts are shown where the home screen can be in landscape
     private fun showGridsPerOrientation() {
-        val rotates = config.allowRotation || ignoresOrientationLock
+        // where the system turns the home screen anyway, the switch would do nothing
+        val lockIgnored = config.orientationLockIgnored
+        binding.settingsAllowRotationHolder.beVisibleIf(!lockIgnored)
+        val rotates = config.allowRotation || lockIgnored || ignoresOrientationLock
         binding.settingsLandscapeRowCountHolder.beVisibleIf(rotates)
         binding.settingsLandscapeColumnCountHolder.beVisibleIf(rotates)
         val rowLabel = if (rotates) R.string.portrait_row_count else org.fossify.commons.R.string.row_count

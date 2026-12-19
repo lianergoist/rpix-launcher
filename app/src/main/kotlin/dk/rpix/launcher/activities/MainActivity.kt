@@ -39,6 +39,7 @@ import androidx.core.net.toUri
 import androidx.core.view.GestureDetectorCompat
 import androidx.core.view.isVisible
 import androidx.core.view.iterator
+import androidx.lifecycle.Lifecycle
 import androidx.viewbinding.ViewBinding
 import org.fossify.commons.extensions.appLaunched
 import org.fossify.commons.extensions.beVisible
@@ -70,6 +71,7 @@ import dk.rpix.launcher.extensions.config
 import dk.rpix.launcher.extensions.homeGrid
 import dk.rpix.launcher.extensions.getDrawableForPackageName
 import dk.rpix.launcher.extensions.isAppAvailable
+import dk.rpix.launcher.extensions.isLandscape
 import dk.rpix.launcher.extensions.isAppInstalled
 import dk.rpix.launcher.extensions.getLabel
 import dk.rpix.launcher.extensions.handleGridItemPopupMenu
@@ -152,6 +154,7 @@ class MainActivity : SimpleActivity(), FlingListener, AppChangeMonitor.Listener 
     companion object {
         private var mLastUpEvent = 0L
         private const val ANIMATION_DURATION = 150L
+        private const val ORIENTATION_LOCK_CHECK_DELAY = 1000L
         private const val APP_DRAWER_CLOSE_DELAY = 300L
         private const val APP_DRAWER_STATE = "app_drawer_state"
         private const val PLACEHOLDER_SAMPLE_SIZE = 16
@@ -279,6 +282,7 @@ class MainActivity : SimpleActivity(), FlingListener, AppChangeMonitor.Listener 
         super.onResume()
         wasJustPaused = false
         refreshWallpaperSupportsDarkText()
+        checkOrientationLock()
         Handler(Looper.getMainLooper()).postDelayed({
             if (isAllAppsFragmentExpanded() || isWidgetsFragmentExpanded()) {
                 updateStatusBarIcons(getProperBackgroundColor())
@@ -449,6 +453,23 @@ class MainActivity : SimpleActivity(), FlingListener, AppChangeMonitor.Listener 
 
         binding.allAppsFragment.root.onConfigurationChanged()
         binding.widgetsFragment.root.onConfigurationChanged()
+        checkOrientationLock()
+    }
+
+    // Some systems turn the home screen to landscape although it asks for portrait, so the
+    // "Allow rotation" switch would do nothing there. Looked at a moment later, once a rotation
+    // the system does follow has had time to happen.
+    private fun checkOrientationLock() {
+        if (config.allowRotation || config.orientationLockIgnored) {
+            return
+        }
+
+        Handler(Looper.getMainLooper()).postDelayed({
+            val resumed = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+            if (resumed && !config.allowRotation && isLandscape) {
+                config.orientationLockIgnored = true
+            }
+        }, ORIENTATION_LOCK_CHECK_DELAY)
     }
 
     override fun onTouchEvent(event: MotionEvent?): Boolean {
