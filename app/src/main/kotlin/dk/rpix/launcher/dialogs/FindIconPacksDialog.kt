@@ -9,12 +9,10 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
-import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import dk.rpix.launcher.R
 import dk.rpix.launcher.helpers.IconPackStore
 import dk.rpix.launcher.helpers.IconPackStores
-import org.fossify.commons.extensions.applyColorFilter
 import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.commons.extensions.setupDialogStuff
@@ -22,7 +20,7 @@ import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.ensureBackgroundThread
 
 /**
- * Lets the user look for icon packs in one of the app stores on the phone, or on a store's website.
+ * Lets the user look for icon packs in one of the app stores on the phone.
  * With [noPacksInstalled] it first says that no pack is installed yet.
  */
 class FindIconPacksDialog(private val activity: Activity, private val noPacksInstalled: Boolean) {
@@ -78,12 +76,7 @@ class FindIconPacksDialog(private val activity: Activity, private val noPacksIns
 
         val icon = ImageView(activity).apply {
             layoutParams = LinearLayout.LayoutParams(iconSize, iconSize)
-            if (store.icon != null) {
-                setImageDrawable(store.icon)
-            } else {
-                setImageDrawable(ContextCompat.getDrawable(activity, org.fossify.commons.R.drawable.ic_link_vector))
-                applyColorFilter(textColor)
-            }
+            setImageDrawable(store.icon)
         }
 
         val texts = LinearLayout(activity).apply {
@@ -96,11 +89,7 @@ class FindIconPacksDialog(private val activity: Activity, private val noPacksIns
                 setTextColor(textColor)
                 setTextSize(TypedValue.COMPLEX_UNIT_PX, res.getDimension(org.fossify.commons.R.dimen.bigger_text_size))
             })
-            val note = when (store.kind) {
-                IconPackStore.Kind.SEARCH -> null
-                IconPackStore.Kind.OPENS_APP -> activity.getString(R.string.icon_pack_store_opens_app)
-                IconPackStore.Kind.WEBSITE -> activity.getString(R.string.icon_pack_store_website)
-            }
+            val note = if (store.takesSearch) null else activity.getString(R.string.icon_pack_store_opens_app)
             addView(TextView(activity).apply {
                 text = note
                 setTextColor(textColor)
