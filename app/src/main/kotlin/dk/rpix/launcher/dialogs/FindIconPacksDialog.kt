@@ -13,7 +13,6 @@ import androidx.core.view.isVisible
 import dk.rpix.launcher.R
 import dk.rpix.launcher.helpers.IconPackStore
 import dk.rpix.launcher.helpers.IconPackStores
-import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.commons.extensions.toast
@@ -25,6 +24,7 @@ import org.fossify.commons.helpers.ensureBackgroundThread
  */
 class FindIconPacksDialog(private val activity: Activity, private val noPacksInstalled: Boolean) {
     private var dialog: AlertDialog? = null
+    private val themed = activity.dialogContext()
 
     init {
         ensureBackgroundThread {
@@ -40,7 +40,7 @@ class FindIconPacksDialog(private val activity: Activity, private val noPacksIns
         val margin = res.getDimensionPixelSize(org.fossify.commons.R.dimen.activity_margin)
         val textColor = activity.getProperTextColor()
 
-        val holder = LinearLayout(activity).apply {
+        val holder = LinearLayout(themed).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, margin / 2, 0, 0)
         }
@@ -51,7 +51,7 @@ class FindIconPacksDialog(private val activity: Activity, private val noPacksIns
             else -> null
         }
         intro?.let {
-            holder.addView(TextView(activity).apply {
+            holder.addView(TextView(themed).apply {
                 text = it
                 setTextColor(textColor)
                 setTextSize(TypedValue.COMPLEX_UNIT_PX, res.getDimension(org.fossify.commons.R.dimen.normal_text_size))
@@ -61,7 +61,7 @@ class FindIconPacksDialog(private val activity: Activity, private val noPacksIns
 
         stores.forEach { store -> holder.addView(row(store, margin, textColor)) }
 
-        activity.getAlertDialogBuilder()
+        activity.dialogBuilder(themed)
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .apply {
                 activity.setupDialogStuff(holder, this, R.string.find_icon_packs) { alertDialog ->
@@ -74,23 +74,23 @@ class FindIconPacksDialog(private val activity: Activity, private val noPacksIns
         val res = activity.resources
         val iconSize = res.getDimensionPixelSize(R.dimen.icon_pack_store_icon_size)
 
-        val icon = ImageView(activity).apply {
+        val icon = ImageView(themed).apply {
             layoutParams = LinearLayout.LayoutParams(iconSize, iconSize)
             setImageDrawable(store.icon)
         }
 
-        val texts = LinearLayout(activity).apply {
+        val texts = LinearLayout(themed).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginStart = margin
             }
-            addView(TextView(activity).apply {
+            addView(TextView(themed).apply {
                 text = store.label
                 setTextColor(textColor)
                 setTextSize(TypedValue.COMPLEX_UNIT_PX, res.getDimension(org.fossify.commons.R.dimen.bigger_text_size))
             })
             val note = if (store.takesSearch) null else activity.getString(R.string.icon_pack_store_opens_app)
-            addView(TextView(activity).apply {
+            addView(TextView(themed).apply {
                 text = note
                 setTextColor(textColor)
                 alpha = 0.7f
@@ -99,12 +99,12 @@ class FindIconPacksDialog(private val activity: Activity, private val noPacksIns
             })
         }
 
-        return LinearLayout(activity).apply {
+        return LinearLayout(themed).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(margin + margin / 2, margin / 2 + margin / 4, margin + margin / 2, margin / 2 + margin / 4)
             val outValue = TypedValue()
-            activity.theme.resolveAttribute(android.R.attr.selectableItemBackground, outValue, true)
+            themed.theme.resolveAttribute(android.R.attr.selectableItemBackground, outValue, true)
             setBackgroundResource(outValue.resourceId)
             addView(icon)
             addView(texts)

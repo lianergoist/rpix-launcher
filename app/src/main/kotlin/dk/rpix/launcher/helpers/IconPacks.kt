@@ -19,6 +19,7 @@ import androidx.core.graphics.drawable.toBitmap
 import dk.rpix.launcher.extensions.config
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
+import java.util.concurrent.ConcurrentHashMap
 
 /** An installed icon pack, as the settings list it. */
 data class IconPackInfo(val packageName: String, val label: String)
@@ -43,6 +44,9 @@ object IconPacks {
 
     @Volatile
     private var loaded: Loaded? = null
+
+    /** The resources of packs that single icons were taken from, by package name. */
+    private val packResources = ConcurrentHashMap<String, Resources>()
 
     fun installed(context: Context): List<IconPackInfo> {
         val pm = context.packageManager
@@ -72,6 +76,7 @@ object IconPacks {
     /** Forgets the pack read and the icons made from it, e.g. after the pack was updated. */
     fun packChanged() {
         loaded = null
+        packResources.clear()
         AppIconCache.clear()
         iconsChanged = true
     }
@@ -84,7 +89,7 @@ object IconPacks {
         val pack = current(context) ?: return null
         val filter = pack.filter
         filter.drawableFor(packageName, activityName)?.let { name ->
-            drawable(pack, name)?.let { return it.toBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888) }
+            drawable(pack.resources, pack.packageName, name)?.let { return it.toBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888) }
         }
         if (!filter.themesOthers) return null
         return compose(pack, filter, packageName, activityName, sizePx, original())
@@ -136,12 +141,87 @@ object IconPacks {
         }
     }
 
+    private fun resourcesOf(context: Context, pack: String): Resources? {
+        packResources[pack]?.let { return it }
+        return try {
+            context.packageManager.getResourcesForApplication(pack).also { packResources[pack] = it }
+        } catch (_: PackageManager.NameNotFoundException) {
+            null
+        }
+    }
+
+    /** One icon of a pack, [sizePx] square, or null when the pack or the icon is gone. */
+    fun bitmapOf(context: Context, icon: PackIcon, sizePx: Int): Bitmap? {
+        val resources = resourcesOf(context, icon.pack) ?: return null
+        return drawable(resources, icon.pack, icon.drawable)?.toBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+    }
+
+    /**
+     * The names of every icon [pack] offers, from its `drawable.xml`, or from its `appfilter.xml`
+     * when it has none. Call off the main thread.
+     */
     @SuppressLint("DiscouragedApi")
-    private fun drawable(pack: Loaded, name: String): Drawable? {
-        val id = pack.resources.getIdentifier(name, "drawable", pack.packageName)
+    fun iconNames(context: Context, pack: String): List<String> {
+        val resources = resourcesOf(context, pack) ?: return emptyList()
+        val listed = try {
+            readXml(resources, pack, "drawable") { parser, names ->
+                if (parser.name == "item") parser.getAttributeValue(null, "drawable")?.takeIf { it.isNotBlank() }?.let(names::add)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Cannot read the icon list of $pack", e)
+            emptyList()
+        }
+        val names = listed.ifEmpty { filterOf(resources, pack)?.drawableNames?.toList().orEmpty() }
+        return names.distinct().filter { resources.getIdentifier(it, "drawable", pack) != 0 }
+    }
+
+    /** The name of [pack]'s own icon for an activity, or null when it has none. */
+    fun packIconFor(context: Context, pack: String, packageName: String, activityName: String): String? {
+        val resources = resourcesOf(context, pack) ?: return null
+        return filterOf(resources, pack)?.drawableFor(packageName, activityName)
+    }
+
+    private fun filterOf(resources: Resources, pack: String): IconPackFilter? = try {
+        readFilter(resources, pack)
+    } catch (e: Exception) {
+        Log.w(TAG, "Cannot read the app filter of $pack", e)
+        null
+    }
+
+    /** The values that [onTag] collects from the pack's XML file [name], as a resource or else an asset. */
+    @SuppressLint("DiscouragedApi")
+    private fun readXml(
+        resources: Resources,
+        packageName: String,
+        name: String,
+        onTag: (XmlPullParser, MutableList<String>) -> Unit,
+    ): List<String> {
+        val values = ArrayList<String>()
+        fun read(parser: XmlPullParser) {
+            var event = parser.eventType
+            while (event != XmlPullParser.END_DOCUMENT) {
+                if (event == XmlPullParser.START_TAG) onTag(parser, values)
+                event = parser.next()
+            }
+        }
+
+        val xmlId = resources.getIdentifier(name, "xml", packageName)
+        if (xmlId != 0) {
+            resources.getXml(xmlId).use(::read)
+        } else {
+            resources.assets.open("$name.xml").use { input ->
+                read(XmlPullParserFactory.newInstance().newPullParser().apply { setInput(input, null) })
+            }
+        }
+        return values
+    }
+
+    @SuppressLint("DiscouragedApi")
+    private fun drawable(resources: Resources, packageName: String, name: String): Drawable? {
+        val id = resources.getIdentifier(name, "drawable", packageName)
         if (id == 0) return null
         return try {
-            ResourcesCompat.getDrawable(pack.resources, id, null)
+            ResourcesCompat.getDrawable(resources, id, null)
         } catch (_: Resources.NotFoundException) {
             null
         }
@@ -168,18 +248,18 @@ object IconPacks {
             canvas.drawBitmap(icon, null, Rect(inset, inset, sizePx - inset, sizePx - inset), Paint(Paint.FILTER_BITMAP_FLAG))
         }
 
-        filter.mask?.let { drawable(pack, it) }?.let { mask ->
+        filter.mask?.let { drawable(pack.resources, pack.packageName, it) }?.let { mask ->
             // the mask's opaque pixels cut the icon away, as in ADW
             val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) }
             canvas.drawBitmap(mask.toBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888), null, whole, paint)
         }
 
-        filter.backFor(packageName, activityName)?.let { drawable(pack, it) }?.let { back ->
+        filter.backFor(packageName, activityName)?.let { drawable(pack.resources, pack.packageName, it) }?.let { back ->
             val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OVER) }
             canvas.drawBitmap(back.toBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888), null, whole, paint)
         }
 
-        filter.front?.let { drawable(pack, it) }?.apply {
+        filter.front?.let { drawable(pack.resources, pack.packageName, it) }?.apply {
             bounds = whole
             draw(canvas)
         }

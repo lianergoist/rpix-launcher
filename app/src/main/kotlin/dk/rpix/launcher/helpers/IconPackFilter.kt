@@ -25,6 +25,10 @@ class IconPackFilter {
     val size: Int
         get() = drawables.size
 
+    /** The drawables the pack gives to apps, some of them more than once. */
+    val drawableNames: Collection<String>
+        get() = drawables.values
+
     /** True if the pack only gives icons for the apps it lists. */
     val themesOthers: Boolean
         get() = backs.isNotEmpty() || mask != null || front != null

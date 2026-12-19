@@ -64,6 +64,7 @@ import dk.rpix.launcher.R
 import dk.rpix.launcher.databinding.ActivityMainBinding
 import dk.rpix.launcher.databinding.AllAppsFragmentBinding
 import dk.rpix.launcher.databinding.WidgetsFragmentBinding
+import dk.rpix.launcher.dialogs.ChangeIconDialog
 import dk.rpix.launcher.dialogs.RenameItemDialog
 import dk.rpix.launcher.extensions.config
 import dk.rpix.launcher.extensions.homeGrid
@@ -94,6 +95,7 @@ import dk.rpix.launcher.helpers.Profiles
 import dk.rpix.launcher.helpers.userSuffix
 import dk.rpix.launcher.helpers.AppSync
 import dk.rpix.launcher.helpers.IconCache
+import dk.rpix.launcher.helpers.AppIconCache
 import dk.rpix.launcher.helpers.IconPacks
 import dk.rpix.launcher.helpers.homeRepository
 import dk.rpix.launcher.helpers.REQUEST_ALLOW_BINDING_WIDGET
@@ -1063,6 +1065,14 @@ class MainActivity : SimpleActivity(), FlingListener, AppChangeMonitor.Listener 
 
         override fun rename(gridItem: HomeScreenGridItem) {
             renameItem(gridItem)
+        }
+
+        override fun changeIcon(gridItem: HomeScreenGridItem) {
+            ChangeIconDialog(this@MainActivity, gridItem) {
+                AppIconCache.evict(PackageUser(gridItem.packageName, gridItem.userSerial))
+                IconPacks.iconsChanged = true
+                applyIconPackChange()
+            }
         }
 
         override fun resize(gridItem: HomeScreenGridItem) {
