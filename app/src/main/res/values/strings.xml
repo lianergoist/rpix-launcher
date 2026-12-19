@@ -65,5 +65,6 @@
     <string name="find_icon_packs">Find icon packs</string>
     <string name="find_icon_packs_item">Find icon packs…</string>
     <string name="icon_pack_store_website">Website, opens in the browser</string>
+    <string name="icon_pack_store_opens_app">Opens the app; search for “icon pack” there</string>
     <string name="no_icon_pack_stores">No app store or browser was found on the phone.</string>
 </resources>

@@ -7,7 +7,18 @@ import android.net.Uri
 import androidx.core.net.toUri
 
 /** A place to look for icon packs: an installed app store, or a store's website in a browser. */
-data class IconPackStore(val label: String, val icon: Drawable?, val intent: Intent, val isWebsite: Boolean)
+data class IconPackStore(val label: String, val icon: Drawable?, val intent: Intent, val kind: Kind) {
+    enum class Kind {
+        /** The store opens with a search for icon packs. */
+        SEARCH,
+
+        /** The store cannot be given a search, e.g. F-Droid 2, so it only opens. */
+        OPENS_APP,
+
+        /** The store's website, with the search, in the browser. */
+        WEBSITE,
+    }
+}
 
 /** The app stores on the phone that can search for icon packs, and the websites when their app is missing. */
 object IconPackStores {
@@ -34,11 +45,19 @@ object IconPackStores {
                 val intent = Intent(Intent.ACTION_VIEW, marketSearch)
                     .setClassName(it.activityInfo.packageName, it.activityInfo.name)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                it.activityInfo.packageName to IconPackStore(it.loadLabel(pm).toString(), it.loadIcon(pm), intent, false)
+                it.activityInfo.packageName to IconPackStore(it.loadLabel(pm).toString(), it.loadIcon(pm), intent, IconPackStore.Kind.SEARCH)
             }
-            .sortedBy { it.second.label.lowercase() }
 
         val installed = apps.map { it.first }.toSet()
+
+        // Known stores that take no search: F-Droid 2 answers neither market://search nor a search action.
+        val appsWithoutSearch = websites.flatMap { it.appPackages }
+            .filter { it !in installed }
+            .mapNotNull { packageName ->
+                val intent = pm.getLaunchIntentForPackage(packageName) ?: return@mapNotNull null
+                val info = runCatching { pm.getApplicationInfo(packageName, 0) }.getOrNull() ?: return@mapNotNull null
+                IconPackStore(info.loadLabel(pm).toString(), info.loadIcon(pm), intent, IconPackStore.Kind.OPENS_APP)
+            }
         val webIntent = Intent(Intent.ACTION_VIEW, websites.first().url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
         val hasBrowser = pm.queryIntentActivities(webIntent, 0).isNotEmpty()
         // The default browser's icon; none when the phone asks each time which browser to use.
@@ -54,10 +73,10 @@ object IconPackStores {
                     val intent = Intent(Intent.ACTION_VIEW, it.url.toUri())
                         .addCategory(Intent.CATEGORY_BROWSABLE)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    IconPackStore(it.label, browserIcon, intent, true)
+                    IconPackStore(it.label, browserIcon, intent, IconPackStore.Kind.WEBSITE)
                 }
         }
 
-        return apps.map { it.second } + sites
+        return (apps.map { it.second } + appsWithoutSearch).sortedBy { it.label.lowercase() } + sites
     }
 }

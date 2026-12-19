@@ -96,12 +96,17 @@ class FindIconPacksDialog(private val activity: Activity, private val noPacksIns
                 setTextColor(textColor)
                 setTextSize(TypedValue.COMPLEX_UNIT_PX, res.getDimension(org.fossify.commons.R.dimen.bigger_text_size))
             })
+            val note = when (store.kind) {
+                IconPackStore.Kind.SEARCH -> null
+                IconPackStore.Kind.OPENS_APP -> activity.getString(R.string.icon_pack_store_opens_app)
+                IconPackStore.Kind.WEBSITE -> activity.getString(R.string.icon_pack_store_website)
+            }
             addView(TextView(activity).apply {
-                setText(R.string.icon_pack_store_website)
+                text = note
                 setTextColor(textColor)
                 alpha = 0.7f
                 setTextSize(TypedValue.COMPLEX_UNIT_PX, res.getDimension(org.fossify.commons.R.dimen.normal_text_size))
-                isVisible = store.isWebsite
+                isVisible = note != null
             })
         }
 
