@@ -14,6 +14,10 @@
             android:icon="@drawable/ic_resize_vector"
             android:title="@string/resize" />
         <item
+            android:id="@+id/change_icon"
+            android:icon="@drawable/ic_change_icon_vector"
+            android:title="@string/change_icon" />
+        <item
             android:id="@+id/rename"
             android:icon="@drawable/ic_rename_vector"
             android:title="@string/rename" />

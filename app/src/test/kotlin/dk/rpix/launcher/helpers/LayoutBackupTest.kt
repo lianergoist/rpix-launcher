@@ -144,6 +144,30 @@ class LayoutBackupTest {
     }
 
     @Test
+    fun chosenIconsAreRestoredForTheirProfile() {
+        val chosen = listOf(
+            CustomIconEntry("pkg.a", "Main", OWN_USER, PackIcon("icons.pack", "app_a")),
+            CustomIconEntry("pkg.w", "Main", 10L, PackIcon("icons.pack", "app_w")),
+        )
+        val backup = LayoutBackup.of(grid, listOf(item(1)), emptyList(), chosen) { "png" }
+        assertEquals(backup, LayoutBackup.fromJson(backup.toJson()))
+
+        val withWork = backup.restoreAll(workSerial = 11L).customIcons
+        assertEquals(listOf(OWN_USER, 11L), withWork.map { it.userSerial })
+        assertEquals(PackIcon("icons.pack", "app_w"), withWork[1].icon)
+
+        val withoutWork = backup.restoreAll(workSerial = null).customIcons
+        assertEquals(listOf("pkg.a"), withoutWork.map { it.packageName })
+    }
+
+    @Test
+    fun aBackupWithoutChosenIconsRestoresNone() {
+        val json = backupOf(item(1)).toJson()
+        assertTrue("customIcons" !in json)
+        assertTrue(LayoutBackup.fromJson(json).restoreAll().customIcons.isEmpty())
+    }
+
+    @Test
     fun theFormatIsAlwaysWritten() {
         assertTrue(backupOf(item(1)).toJson().contains("\"format\": ${LayoutBackup.FORMAT}"))
     }

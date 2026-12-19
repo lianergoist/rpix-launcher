@@ -52,7 +52,7 @@
     <!-- Layout backup -->
     <string name="export_layout">Export home screen</string>
     <string name="import_layout">Import home screen</string>
-    <string name="import_layout_confirmation">This replaces your home screen, its folders and widgets, and your hidden icons with those of the backup. Apps that are not installed are left out, and widgets may ask for permission again.</string>
+    <string name="import_layout_confirmation">This replaces your home screen, its folders and widgets, your hidden icons and the icons you chose for apps with those of the backup. Apps that are not installed are left out, and widgets may ask for permission again.</string>
     <string name="import_layout_replace">Replace</string>
     <plurals name="import_layout_skipped">
         <item quantity="one">Imported; %d item was left out</item>
@@ -64,6 +64,11 @@
     <string name="no_icon_packs">No icon packs are installed. Rpix Launcher can use icon packs made for ADW or Nova Launcher.</string>
     <string name="find_icon_packs">Find icon packs</string>
     <string name="find_icon_packs_item">Find icon packs…</string>
+    <string name="change_icon">Change icon</string>
+    <string name="default_icon">Default icon</string>
+    <string name="search_icons">Search icons</string>
+    <string name="no_icons_found">No icons found</string>
+    <string name="icon_pack_named">Icon pack: %s</string>
     <string name="icon_pack_store_opens_app">Opens the app; search for “icon pack” there</string>
     <string name="no_icon_pack_stores">No app store was found on the phone.</string>
 </resources>

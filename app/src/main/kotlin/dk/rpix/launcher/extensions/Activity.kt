@@ -141,6 +141,7 @@ fun Activity.handleGridItemPopupMenu(
             gridItem.type == ITEM_TYPE_ICON && isOnAllAppsFragment
                 && !Profiles.isPrivateSpace(this@handleGridItemPopupMenu, gridItem.userSerial)
         menu.findItem(R.id.resize).isVisible = gridItem.type == ITEM_TYPE_WIDGET
+        menu.findItem(R.id.change_icon).isVisible = gridItem.type == ITEM_TYPE_ICON
         menu.findItem(R.id.app_info).isVisible = gridItem.type == ITEM_TYPE_ICON
         menu.findItem(R.id.uninstall).isVisible = gridItem.type == ITEM_TYPE_ICON
                 && canAppBeUninstalled(gridItem.packageName, gridItem.userSerial)
@@ -197,6 +198,7 @@ fun Activity.handleGridItemPopupMenu(
             when (item.itemId) {
                 R.id.hide_icon -> listener.hide(gridItem)
                 R.id.rename -> listener.rename(gridItem)
+                R.id.change_icon -> listener.changeIcon(gridItem)
                 R.id.resize -> listener.resize(gridItem)
                 R.id.app_info -> listener.appInfo(gridItem)
                 R.id.remove -> listener.remove(gridItem)

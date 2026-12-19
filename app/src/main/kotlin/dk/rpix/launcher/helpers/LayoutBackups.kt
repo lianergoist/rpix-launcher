@@ -32,6 +32,7 @@ object LayoutBackups {
             items = context.homeScreenGridItemsDB.getAllItems(),
             hiddenIcons = context.hiddenIconsDB.getHiddenIcons(),
             encodeIcon = ::encode,
+            customIcons = CustomIcons.all(context).filterNot { Profiles.isPrivateSpace(context, it.userSerial) },
         )
         val output = context.contentResolver.openOutputStream(uri, "wt") ?: error("Cannot write $uri")
         output.use { it.write(backup.toJson().toByteArray()) }
@@ -79,6 +80,10 @@ object LayoutBackups {
         val items: List<HomeScreenGridItem> = restored.items
         context.homeRepository.write { replaceAll(items) }
         context.hiddenIconsDB.replaceAll(restored.hiddenIcons)
+        // a backup has no private space, so its chosen icons are kept
+        val privateSpaceIcons = CustomIcons.all(context).filter { Profiles.isPrivateSpace(context, it.userSerial) }
+        CustomIcons.replaceAll(context, restored.customIcons + privateSpaceIcons)
+        IconPacks.packChanged()
 
         // the app drawer is read again, without the apps hidden now
         IconCache.clear()

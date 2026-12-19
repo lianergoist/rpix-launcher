@@ -13,7 +13,8 @@ import kotlinx.serialization.json.Json
  * A backup of the home screen, as a JSON file the user saves or opens (step 5.3 of the plan).
  *
  * It holds what is needed to lay the home screen out again, on this device or another one: the
- * grid, every item with its position, and the hidden icons. It does not hold widget IDs, which
+ * grid, every item with its position, the hidden icons and the icons chosen for single apps. It
+ * does not hold widget IDs, which
  * belong to this installation: a restored widget is bound again (see [WidgetSync]). An item of a
  * work profile is marked as such, since its profile's serial number means nothing elsewhere.
  *
@@ -28,6 +29,7 @@ data class LayoutBackup(
     val grid: Grid,
     val items: List<Item>,
     val hiddenIcons: List<Hidden> = emptyList(),
+    val customIcons: List<Custom> = emptyList(),
 ) {
     @Serializable
     data class Grid(
@@ -88,11 +90,22 @@ data class LayoutBackup(
         val work: Boolean = false,
     )
 
+    /** An icon chosen for one app: [drawable] of the icon pack [pack]. */
+    @Serializable
+    data class Custom(
+        val packageName: String,
+        val activityName: String,
+        val pack: String,
+        val drawable: String,
+        val work: Boolean = false,
+    )
+
     /** The home screen made again from a backup: [skipped] items were left out, e.g. of apps that are not installed. */
     data class Restored(
         val items: List<HomeScreenGridItem>,
         val hiddenIcons: List<HiddenIcon>,
         val skipped: Int,
+        val customIcons: List<CustomIconEntry> = emptyList(),
     )
 
     fun toJson(): String = json.encodeToString(serializer(), this)
@@ -157,7 +170,11 @@ data class LayoutBackup(
             val userSerial = userOf(icon.work) ?: return@mapNotNull null
             HiddenIcon(null, icon.packageName, icon.activityName, icon.title, null, userSerial)
         }
-        return Restored(items = kept, hiddenIcons = hidden, skipped = skipped)
+        val custom = customIcons.mapNotNull { icon ->
+            val userSerial = userOf(icon.work) ?: return@mapNotNull null
+            CustomIconEntry(icon.packageName, icon.activityName, userSerial, PackIcon(icon.pack, icon.drawable))
+        }
+        return Restored(items = kept, hiddenIcons = hidden, skipped = skipped, customIcons = custom)
     }
 
     private fun restoreItem(
@@ -221,6 +238,7 @@ data class LayoutBackup(
             grid: Grid,
             items: List<HomeScreenGridItem>,
             hiddenIcons: List<HiddenIcon>,
+            customIcons: List<CustomIconEntry> = emptyList(),
             encodeIcon: (Bitmap) -> String?,
         ) = LayoutBackup(
             grid = grid,
@@ -253,6 +271,9 @@ data class LayoutBackup(
             },
             hiddenIcons = hiddenIcons.map {
                 Hidden(it.packageName, it.activityName, it.title, work = it.userSerial != OWN_USER)
+            },
+            customIcons = customIcons.map {
+                Custom(it.packageName, it.activityName, it.icon.pack, it.icon.drawable, work = it.userSerial != OWN_USER)
             },
         )
     }
