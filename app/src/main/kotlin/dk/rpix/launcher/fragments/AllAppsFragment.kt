@@ -18,6 +18,7 @@ import dk.rpix.launcher.activities.MainActivity
 import androidx.recyclerview.widget.GridLayoutManager
 import dk.rpix.launcher.adapters.LaunchersAdapter
 import dk.rpix.launcher.databinding.AllAppsFragmentBinding
+import dk.rpix.launcher.extensions.clipAboveBottomBarWithButtons
 import dk.rpix.launcher.extensions.config
 import dk.rpix.launcher.extensions.drawerIconLoadSize
 import dk.rpix.launcher.extensions.homeIconLoadSize
@@ -55,6 +56,8 @@ class AllAppsFragment(
     override fun setupFragment(activity: MainActivity) {
         this.activity = activity
         this.binding = AllAppsFragmentBinding.bind(this)
+
+        binding.allAppsGrid.clipAboveBottomBarWithButtons()
 
         binding.allAppsGrid.setOnTouchListener { _, event ->
             if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {

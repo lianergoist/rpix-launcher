@@ -20,6 +20,7 @@ import androidx.annotation.RequiresApi
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.graphics.drawable.toDrawable
+import org.fossify.commons.extensions.realScreenSize
 import org.fossify.commons.helpers.isQPlus
 import org.fossify.commons.helpers.isSPlus
 import dk.rpix.launcher.R
@@ -174,6 +175,13 @@ val Context.homeIconLoadSize: Int
 /** The size of the icons in the app drawer. */
 val Context.drawerIconLoadSize: Int
     get() = resources.getDimensionPixelSize(R.dimen.launcher_icon_size)
+
+/**
+ * The width of a column in the app drawer in portrait, where the screen is as wide as its shorter
+ * side. In landscape the drawer icons keep this size, with more room around them.
+ */
+val Context.portraitDrawerColumnWidth: Int
+    get() = realScreenSize.let { minOf(it.x, it.y) } / config.drawerColumnCount
 
 // Baked into a bitmap, because the grid draws copies made from the drawable's constant state,
 // which leave out a color filter

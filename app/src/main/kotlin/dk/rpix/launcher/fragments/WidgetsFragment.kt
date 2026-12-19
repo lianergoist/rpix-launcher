@@ -22,6 +22,7 @@ import dk.rpix.launcher.R
 import dk.rpix.launcher.activities.MainActivity
 import dk.rpix.launcher.adapters.WidgetsAdapter
 import dk.rpix.launcher.databinding.WidgetsFragmentBinding
+import dk.rpix.launcher.extensions.clipAboveBottomBarWithButtons
 import dk.rpix.launcher.extensions.config
 import dk.rpix.launcher.extensions.homeGrid
 import dk.rpix.launcher.extensions.getInitialCellSize
@@ -50,6 +51,8 @@ class WidgetsFragment(context: Context, attributeSet: AttributeSet) :
         this.activity = activity
         this.binding = WidgetsFragmentBinding.bind(this)
         getAppWidgets()
+
+        binding.widgetsList.clipAboveBottomBarWithButtons()
 
         binding.widgetsList.setOnTouchListener { v, event ->
             if (event.actionMasked == MotionEvent.ACTION_DOWN && binding.searchBar.hasFocus()) {

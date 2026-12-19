@@ -4,9 +4,12 @@ import android.graphics.drawable.LayerDrawable
 import android.view.RoundedCorner.POSITION_TOP_LEFT
 import android.view.RoundedCorner.POSITION_TOP_RIGHT
 import android.view.View
+import android.view.ViewGroup
 import android.view.animation.AccelerateDecelerateInterpolator
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.drawable.toDrawable
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import org.fossify.commons.R
 import org.fossify.commons.extensions.applyColorFilter
 import org.fossify.commons.extensions.getProperBackgroundColor
@@ -43,5 +46,17 @@ fun View.setupDrawerBackground() {
                     .applyColorFilter(backgroundColor)
             }
         }
+    }
+}
+/**
+ * Lets a list scroll under the system bar at the bottom only while that bar is a thin gesture
+ * handle. A bar with buttons, as with three-button navigation or a tablet's taskbar, may be
+ * see-through over a launcher, and its buttons and app icons would then lie on top of the list, so
+ * there the list ends above it and the drawer background shows behind the bar.
+ */
+fun ViewGroup.clipAboveBottomBarWithButtons() {
+    ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
+        clipToPadding = insets.getInsets(WindowInsetsCompat.Type.tappableElement()).bottom > 0
+        insets
     }
 }
