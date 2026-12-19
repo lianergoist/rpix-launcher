@@ -71,6 +71,11 @@ class Config(context: Context) : BaseConfig(context) {
         get() = prefs.getBoolean(ALLOW_ROTATION, false)
         set(allowRotation) = prefs.edit { putBoolean(ALLOW_ROTATION, allowRotation) }
 
+    /** The home screen was seen in landscape while it asked for portrait: this system decides the rotation. */
+    var orientationLockIgnored: Boolean
+        get() = prefs.getBoolean(ORIENTATION_LOCK_IGNORED, false)
+        set(orientationLockIgnored) = prefs.edit { putBoolean(ORIENTATION_LOCK_IGNORED, orientationLockIgnored) }
+
     var drawerColumnCount: Int
         get() = prefs.getInt(DRAWER_COLUMN_COUNT, context.resources.getInteger(R.integer.portrait_column_count))
         set(drawerColumnCount) = prefs.edit().putInt(DRAWER_COLUMN_COUNT, drawerColumnCount).apply()
