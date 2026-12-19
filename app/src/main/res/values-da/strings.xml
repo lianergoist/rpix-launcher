@@ -58,4 +58,8 @@
     <string name="icon_pack">Ikonpakke</string>
     <string name="system_icons">Systemets ikoner</string>
     <string name="no_icon_packs">Der er ingen ikonpakker installeret. Rpix Launcher kan bruge ikonpakker lavet til ADW eller Nova Launcher.</string>
+    <string name="find_icon_packs">Find ikonpakker</string>
+    <string name="find_icon_packs_item">Find ikonpakker…</string>
+    <string name="icon_pack_store_website">Hjemmeside, åbner i browseren</string>
+    <string name="no_icon_pack_stores">Der blev ikke fundet nogen app-butik eller browser på telefonen.</string>
 </resources>

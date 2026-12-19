@@ -62,4 +62,8 @@
     <string name="icon_pack">Icon pack</string>
     <string name="system_icons">System icons</string>
     <string name="no_icon_packs">No icon packs are installed. Rpix Launcher can use icon packs made for ADW or Nova Launcher.</string>
+    <string name="find_icon_packs">Find icon packs</string>
+    <string name="find_icon_packs_item">Find icon packs…</string>
+    <string name="icon_pack_store_website">Website, opens in the browser</string>
+    <string name="no_icon_pack_stores">No app store or browser was found on the phone.</string>
 </resources>
