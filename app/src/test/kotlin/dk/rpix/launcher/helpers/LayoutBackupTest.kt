@@ -79,6 +79,18 @@ class LayoutBackupTest {
     }
 
     @Test
+    fun anIconKeepsItsPlacesInBothOrientations() {
+        val icon = item(1, left = 2, top = 3).apply {
+            placeIn(landscape = true, PageCells(page = 0, left = 5, top = 6, right = 5, bottom = 6, docked = true))
+        }
+        val restored = LayoutBackup.fromJson(backupOf(icon).toJson()).restoreAll().items.single()
+
+        assertEquals(icon.ownCells(landscape = false), restored.ownCells(landscape = false))
+        assertEquals(PageCells(0, 5, 6, 5, 6, docked = true), restored.ownCells(landscape = true))
+        assertEquals(false, restored.docked)
+    }
+
+    @Test
     fun aWidgetOfAnOlderBackupCountsAsPlacedInPortrait() {
         val restored = backupOf(item(1, type = ITEM_TYPE_WIDGET, widgetId = 42)).restoreAll().items.single()
         assertEquals(ORIENTATION_PORTRAIT, restored.placedIn)

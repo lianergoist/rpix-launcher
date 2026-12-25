@@ -7,7 +7,10 @@ import dk.rpix.launcher.helpers.FolderTidy
 import dk.rpix.launcher.helpers.ITEM_TYPE_FOLDER
 import dk.rpix.launcher.helpers.ORIENTATION_LANDSCAPE
 import dk.rpix.launcher.helpers.ORIENTATION_PORTRAIT
+import dk.rpix.launcher.helpers.OWN_USER
 import dk.rpix.launcher.helpers.PageCells
+import dk.rpix.launcher.helpers.orientationBit
+import dk.rpix.launcher.helpers.takePlaceOf
 import dk.rpix.launcher.models.HomeScreenGridItem
 
 @Dao
@@ -33,8 +36,18 @@ interface HomeScreenGridItemsDao {
     @Query("UPDATE home_screen_grid_items SET title = :title WHERE id = :id")
     fun updateItemTitle(title: String, id: Long): Int
 
-    @Query("UPDATE home_screen_grid_items SET `left` = :left, `top` = :top, `right` = :right, `bottom` = :bottom, `page` = :page, `docked` = :docked , `parent_id` = :parentId WHERE id = :id")
-    fun updateItemPosition(left: Int, top: Int, right: Int, bottom: Int, page: Int, docked: Boolean, parentId: Long?, id: Long)
+    /** Puts the item into the folder [parentId] at [place]. There it has one place, and none on the home screen. */
+    @Query(
+        "UPDATE home_screen_grid_items SET `left` = :place, `right` = :place, docked = 0, parent_id = :parentId, " +
+            "placed_in = $ORIENTATION_PORTRAIT WHERE id = :id"
+    )
+    fun putInFolder(id: Long, parentId: Long, place: Int)
+
+    @Query("UPDATE home_screen_grid_items SET parent_id = NULL, placed_in = 0 WHERE id = :id")
+    fun takeOutOfFolder(id: Long)
+
+    @Update
+    fun update(item: HomeScreenGridItem)
 
     @Query("UPDATE home_screen_grid_items SET widget_id = :widgetId WHERE id = :id")
     fun updateWidgetId(widgetId: Int, id: Long): Int
@@ -90,24 +103,59 @@ interface HomeScreenGridItemsDao {
 
     @Query(
         "UPDATE home_screen_grid_items SET `left` = :left, `top` = :top, `right` = :right, " +
-            "`bottom` = :bottom, `page` = :page, placed_in = placed_in | $ORIENTATION_PORTRAIT WHERE id = :id"
+            "`bottom` = :bottom, `page` = :page, docked = :docked, placed_in = placed_in | $ORIENTATION_PORTRAIT WHERE id = :id"
     )
-    fun updatePortraitCells(left: Int, top: Int, right: Int, bottom: Int, page: Int, id: Long)
+    fun updatePortraitCells(left: Int, top: Int, right: Int, bottom: Int, page: Int, docked: Boolean, id: Long)
 
     @Query(
         "UPDATE home_screen_grid_items SET landscape_left = :left, landscape_top = :top, " +
             "landscape_right = :right, landscape_bottom = :bottom, landscape_page = :page, " +
-            "placed_in = placed_in | $ORIENTATION_LANDSCAPE WHERE id = :id"
+            "landscape_docked = :docked, placed_in = placed_in | $ORIENTATION_LANDSCAPE WHERE id = :id"
     )
-    fun updateLandscapeCells(left: Int, top: Int, right: Int, bottom: Int, page: Int, id: Long)
+    fun updateLandscapeCells(left: Int, top: Int, right: Int, bottom: Int, page: Int, docked: Boolean, id: Long)
 
-    /** Stores [cells] as the widget's own in the orientation. */
-    fun updateWidgetCells(id: Long, cells: PageCells, landscape: Boolean) = with(cells) {
+    /** Stores [cells] as the item's own in the orientation. */
+    fun updateCells(id: Long, cells: PageCells, landscape: Boolean) = with(cells) {
         if (landscape) {
-            updateLandscapeCells(left, top, right, bottom, page, id)
+            updateLandscapeCells(left, top, right, bottom, page, docked, id)
         } else {
-            updatePortraitCells(left, top, right, bottom, page, id)
+            updatePortraitCells(left, top, right, bottom, page, docked, id)
         }
+    }
+
+    /**
+     * Moves an app, shortcut or folder to [cells] in one orientation only. While it has no place
+     * of its own in the other one it is shown there from this one, so it gets [otherCells], where
+     * it is shown now, as its own: else it would move there too. An item that comes out of a
+     * folder had no place in either, and the other orientation starts from [cells].
+     */
+    @Transaction
+    fun moveItem(id: Long, cells: PageCells, landscape: Boolean, otherCells: PageCells?) {
+        val item = getItem(id) ?: return
+        if (item.parentId != null) {
+            takeOutOfFolder(id)
+        } else if (otherCells != null && item.placedIn and orientationBit(!landscape) == 0) {
+            updateCells(id, otherCells, !landscape)
+        }
+        updateCells(id, cells, landscape)
+    }
+
+    /** Makes a folder called [title] in the places of the item [targetId], which goes into it. */
+    @Transaction
+    fun makeFolder(targetId: Long, title: String): HomeScreenGridItem? {
+        val target = getItem(targetId) ?: return null
+        // without the app's package name: an item with it is deleted when that app is uninstalled
+        val folder = target.copy(
+            id = null,
+            type = ITEM_TYPE_FOLDER,
+            title = title,
+            packageName = "",
+            activityName = "",
+            userSerial = OWN_USER,
+        )
+        val folderId = insert(folder)
+        putInFolder(targetId, folderId, place = 0)
+        return folder.copy(id = folderId)
     }
 
     @Query("UPDATE home_screen_grid_items SET removed_from = removed_from | :orientation WHERE id = :id")
@@ -137,10 +185,10 @@ interface HomeScreenGridItemsDao {
         when (val tidy = FolderRules.tidy(getFolderChildren(folderId))) {
             FolderTidy.Remove -> deleteItemById(folderId)
             is FolderTidy.Dissolve -> {
-                updateItemPosition(
-                    folder.left, folder.top, folder.right, folder.bottom, folder.page, folder.docked,
-                    parentId = null, id = tidy.childId
-                )
+                getItem(tidy.childId)?.let { child ->
+                    child.takePlaceOf(folder)
+                    update(child)
+                }
                 deleteItemById(folderId)
             }
 

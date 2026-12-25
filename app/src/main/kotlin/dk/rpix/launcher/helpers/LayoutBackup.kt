@@ -59,16 +59,16 @@ data class LayoutBackup(
         val work: Boolean = false,
         /** The icon of a pinned shortcut, as Base64 PNG: Android cannot give it again. */
         val icon: String? = null,
-        /** The cells of a widget in landscape, null while it was never placed there; see WidgetPlacement. */
+        /** The cells in landscape, null while the item was never placed there; see HomeLayout. */
         val landscape: Cells? = null,
-        /** False for a widget added in landscape and never placed in portrait. */
+        /** False for an item added in landscape and never placed in portrait. */
         val placedInPortrait: Boolean = true,
         val removedFromPortrait: Boolean = false,
         val removedFromLandscape: Boolean = false,
     )
 
     @Serializable
-    data class Cells(val left: Int, val top: Int, val right: Int, val bottom: Int, val page: Int)
+    data class Cells(val left: Int, val top: Int, val right: Int, val bottom: Int, val page: Int, val docked: Boolean = false)
 
     @Serializable
     enum class Type(val itemType: Int) {
@@ -146,15 +146,7 @@ data class LayoutBackup(
                 FolderTidy.Remove -> kept.remove(folder)
                 is FolderTidy.Dissolve -> {
                     kept.remove(folder)
-                    kept.first { it.id == tidy.childId }.apply {
-                        parentId = null
-                        left = folder.left
-                        top = folder.top
-                        right = folder.right
-                        bottom = folder.bottom
-                        page = folder.page
-                        docked = folder.docked
-                    }
+                    kept.first { it.id == tidy.childId }.takePlaceOf(folder)
                 }
 
                 is FolderTidy.Renumber -> tidy.places.forEach { (id, place) ->
@@ -208,7 +200,9 @@ data class LayoutBackup(
             userSerial = userSerial,
         ).apply {
             placedIn = if (item.placedInPortrait) ORIENTATION_PORTRAIT else 0
-            item.landscape?.let { placeIn(landscape = true, PageCells(it.page, it.left, it.top, it.right, it.bottom)) }
+            item.landscape?.let {
+                placeIn(landscape = true, PageCells(it.page, it.left, it.top, it.right, it.bottom, it.docked))
+            }
             removedFrom = (if (item.removedFromPortrait) ORIENTATION_PORTRAIT else 0) or
                 (if (item.removedFromLandscape) ORIENTATION_LANDSCAPE else 0)
         }
@@ -262,7 +256,7 @@ data class LayoutBackup(
                     work = item.userSerial != OWN_USER,
                     icon = item.icon?.let(encodeIcon),
                     landscape = item.ownCells(landscape = true)?.let {
-                        Cells(it.left, it.top, it.right, it.bottom, it.page)
+                        Cells(it.left, it.top, it.right, it.bottom, it.page, it.docked)
                     },
                     placedInPortrait = item.placedIn and ORIENTATION_PORTRAIT != 0,
                     removedFromPortrait = item.removedFrom and ORIENTATION_PORTRAIT != 0,

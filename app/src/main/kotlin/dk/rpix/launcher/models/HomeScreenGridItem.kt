@@ -39,15 +39,17 @@ data class HomeScreenGridItem(
     // the user the app or shortcut belongs to, see OWN_USER
     @ColumnInfo(name = "user_serial", defaultValue = "0") var userSerial: Long = OWN_USER,
 
-    // a widget has cells of its own in landscape; see WidgetPlacement
+    // the cells above are those in portrait. Outside folders an item has cells of its own in
+    // landscape; see HomeLayout and WidgetPlacement
     @ColumnInfo(name = "landscape_left", defaultValue = "-1") var landscapeLeft: Int = -1,
     @ColumnInfo(name = "landscape_top", defaultValue = "-1") var landscapeTop: Int = -1,
     @ColumnInfo(name = "landscape_right", defaultValue = "-1") var landscapeRight: Int = -1,
     @ColumnInfo(name = "landscape_bottom", defaultValue = "-1") var landscapeBottom: Int = -1,
     @ColumnInfo(name = "landscape_page", defaultValue = "0") var landscapePage: Int = 0,
-    // the orientations a widget was placed in by the user, and those it was removed from
+    // the orientations the item was placed in by the user, and those a widget was removed from
     @ColumnInfo(name = "placed_in", defaultValue = "$ORIENTATION_PORTRAIT") var placedIn: Int = ORIENTATION_PORTRAIT,
     @ColumnInfo(name = "removed_from", defaultValue = "0") var removedFrom: Int = 0,
+    @ColumnInfo(name = "landscape_docked", defaultValue = "0") var landscapeDocked: Boolean = false,
 ) {
     constructor() : this(null, -1, -1, -1, -1, 0, "", "", "", ITEM_TYPE_ICON, "", -1, "", null, false, null, null, null, null, 1, 1)
 
