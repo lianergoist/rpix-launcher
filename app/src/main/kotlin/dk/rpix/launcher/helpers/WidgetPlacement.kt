@@ -14,16 +14,28 @@ const val ORIENTATION_BOTH = ORIENTATION_PORTRAIT or ORIENTATION_LANDSCAPE
 
 fun orientationBit(landscape: Boolean) = if (landscape) ORIENTATION_LANDSCAPE else ORIENTATION_PORTRAIT
 
-/** The cells from column [left] to [right] and from row [top] to [bottom] on [page]. */
-data class PageCells(val page: Int, val left: Int, val top: Int, val right: Int, val bottom: Int) {
+/**
+ * The cells from column [left] to [right] and from row [top] to [bottom] on [page]. In the dock,
+ * when [docked], only the columns count: it is one row, the same on every page.
+ */
+data class PageCells(
+    val page: Int,
+    val left: Int,
+    val top: Int,
+    val right: Int,
+    val bottom: Int,
+    val docked: Boolean = false,
+) {
     val width: Int get() = right - left + 1
     val height: Int get() = bottom - top + 1
 
-    fun overlaps(other: PageCells) =
-        page == other.page && left <= other.right && other.left <= right && top <= other.bottom && other.top <= bottom
+    fun overlaps(other: PageCells): Boolean {
+        val sameRows = docked || (page == other.page && top <= other.bottom && other.top <= bottom)
+        return docked == other.docked && sameRows && left <= other.right && other.left <= right
+    }
 
-    /** Whether the cells lie in a grid of [columns] and [rows]. */
-    fun fits(columns: Int, rows: Int) = left >= 0 && top >= 0 && right < columns && bottom < rows
+    /** Whether the cells lie in a grid of [columns] and [rows], the rows above the dock. */
+    fun fits(columns: Int, rows: Int) = left >= 0 && right < columns && (docked || (top >= 0 && bottom < rows))
 
     fun movedTo(left: Int, top: Int) = copy(left = left, top = top, right = left + width - 1, bottom = top + height - 1)
 }
@@ -98,23 +110,23 @@ object WidgetPlacement {
     }
 }
 
-fun HomeScreenGridItem.portraitCells() = PageCells(page, left, top, right, bottom)
+fun HomeScreenGridItem.portraitCells() = PageCells(page, left, top, right, bottom, docked)
 
 fun HomeScreenGridItem.landscapeCells() =
-    PageCells(landscapePage, landscapeLeft, landscapeTop, landscapeRight, landscapeBottom)
+    PageCells(landscapePage, landscapeLeft, landscapeTop, landscapeRight, landscapeBottom, landscapeDocked)
 
-/** The cells the user gave this widget in the orientation, or null if it was never placed in it. */
+/** The cells the user gave this item in the orientation, or null if it was never placed in it. */
 fun HomeScreenGridItem.ownCells(landscape: Boolean): PageCells? = when {
     placedIn and orientationBit(landscape) == 0 -> null
     landscape -> landscapeCells()
     else -> portraitCells()
 }
 
-/** The cells to place this widget from where it has none of its own: those of the other orientation. */
+/** The cells to place this item from where it has none of its own: those of the other orientation. */
 fun HomeScreenGridItem.sourceCells(landscape: Boolean): PageCells =
     if (!landscape && placedIn and ORIENTATION_LANDSCAPE != 0) landscapeCells() else portraitCells()
 
-/** Gives this widget [cells] in the orientation, as if the user had placed it there. */
+/** Gives this item [cells] in the orientation, as if the user had placed it there. */
 fun HomeScreenGridItem.placeIn(landscape: Boolean, cells: PageCells) {
     if (landscape) {
         landscapeLeft = cells.left
@@ -122,12 +134,29 @@ fun HomeScreenGridItem.placeIn(landscape: Boolean, cells: PageCells) {
         landscapeRight = cells.right
         landscapeBottom = cells.bottom
         landscapePage = cells.page
+        landscapeDocked = cells.docked
     } else {
         left = cells.left
         top = cells.top
         right = cells.right
         bottom = cells.bottom
         page = cells.page
+        docked = cells.docked
     }
     placedIn = placedIn or orientationBit(landscape)
+}
+
+/** For a new item: the cells it has now were given to it in this orientation only; the other one starts from them. */
+fun HomeScreenGridItem.placeOnlyIn(landscape: Boolean) {
+    val cells = portraitCells()
+    placedIn = 0
+    placeIn(landscape, cells)
+}
+
+/** Moves this item out of [folder] to the places the folder has, in both orientations. */
+fun HomeScreenGridItem.takePlaceOf(folder: HomeScreenGridItem) {
+    parentId = null
+    placeIn(landscape = false, folder.portraitCells())
+    placeIn(landscape = true, folder.landscapeCells())
+    placedIn = folder.placedIn
 }

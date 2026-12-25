@@ -46,7 +46,7 @@ class HomeRepositoryTest {
 
     @Test
     fun writesReachTheDatabaseInTheOrderTheyWereAskedFor() {
-        repository.updatePosition(item(7))
+        repository.moveItem(item(7), landscape = false, otherCells = null)
         repository.write { updateFolderPlace(3, 1) }
         repository.write { shiftPage(2, -1) }
         assertEquals(emptyList<String>(), calls)
@@ -55,7 +55,7 @@ class HomeRepositoryTest {
 
         assertEquals(
             listOf(
-                "updateItemPosition(1, 2, 1, 2, 0, false, null, 7)",
+                "moveItem(7, ${PageCells(0, 1, 2, 1, 2)}, false, null)",
                 "updateFolderPlace(3, 1)",
                 "shiftPage(2, -1)",
                 "getAllItems()",
@@ -67,18 +67,18 @@ class HomeRepositoryTest {
     @Test
     fun aPositionIsStoredAsItWasAtTheCall() {
         val item = item(7)
-        repository.updatePosition(item)
+        repository.moveItem(item, landscape = false, otherCells = null)
         // the UI thread goes on changing the item before the write has run
         item.left = 5
         item.page = 3
         worker.runAll()
 
-        assertEquals("updateItemPosition(1, 2, 1, 2, 0, false, null, 7)", calls.first())
+        assertEquals("moveItem(7, ${PageCells(0, 1, 2, 1, 2)}, false, null)", calls.first())
     }
 
     @Test
     fun anItemWithoutAnIdIsNotUpdated() {
-        repository.updatePosition(item(null))
+        repository.moveItem(item(null), landscape = false, otherCells = null)
         worker.runAll()
 
         assertEquals(emptyList<String>(), calls)
@@ -93,7 +93,7 @@ class HomeRepositoryTest {
         published.clear()
         calls.clear()
 
-        repository.updatePosition(item(7))
+        repository.moveItem(item(7), landscape = false, otherCells = null)
         repository.write { updateFolderPlace(3, 1) }
         repository.write { deleteById(9) }
         worker.runAll()

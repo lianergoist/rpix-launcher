@@ -85,29 +85,23 @@ class HomeRepository(
     }
 
     /**
-     * Stores the position of [item] as it is now. The values are read at the call, not when the
-     * write runs, so a later change of the item cannot leak into this write.
+     * Stores where the app, shortcut or folder [item] is shown now as its place in the orientation;
+     * [otherCells] is where the other one shows it, see [HomeScreenGridItemsDao.moveItem]. The values
+     * are read at the call, not when the write runs, so a later change of the item cannot leak into
+     * this write.
      */
-    fun updatePosition(
-        item: HomeScreenGridItem,
-        page: Int = item.page,
-        docked: Boolean = item.docked,
-        parentId: Long? = item.parentId,
-    ) {
+    fun moveItem(item: HomeScreenGridItem, landscape: Boolean, otherCells: PageCells?) {
         val id = item.id ?: return
-        val left = item.left
-        val top = item.top
-        val right = item.right
-        val bottom = item.bottom
-        write { updateItemPosition(left, top, right, bottom, page, docked, parentId, id) }
+        val cells = item.portraitCells()
+        write { moveItem(id, cells, landscape, otherCells) }
     }
 
     /** Stores the cells the widget [item] has now as its own in the orientation; see [WidgetPlacement]. */
     fun updateWidgetPosition(item: HomeScreenGridItem, landscape: Boolean) {
         val id = item.id ?: return
         // the cells it is shown in, those of the orientation shown now
-        val cells = PageCells(item.page, item.left, item.top, item.right, item.bottom)
-        write { updateWidgetCells(id, cells, landscape) }
+        val cells = item.portraitCells()
+        write { updateCells(id, cells, landscape) }
     }
 
     /** Inserts [item] and gives it its new ID, then calls [onInserted] on the UI thread. */

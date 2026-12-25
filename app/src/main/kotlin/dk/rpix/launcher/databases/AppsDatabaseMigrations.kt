@@ -53,5 +53,14 @@ object AppsDatabaseMigrations {
         db.execSQL("ALTER TABLE `home_screen_grid_items` ADD COLUMN `removed_from` INTEGER NOT NULL DEFAULT 0")
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_5_6, MIGRATION_6_7)
+    /**
+     * Apps, shortcuts and folders get a place of their own in landscape too, in the columns the
+     * widgets have; only whether that is in the dock is new. They start from their portrait place.
+     */
+    @Suppress("MagicNumber")
+    private val MIGRATION_7_8 = Migration(7, 8) { db ->
+        db.execSQL("ALTER TABLE `home_screen_grid_items` ADD COLUMN `landscape_docked` INTEGER NOT NULL DEFAULT 0")
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
 }
