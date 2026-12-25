@@ -332,12 +332,7 @@ class MainActivity : SimpleActivity(), FlingListener, AppChangeMonitor.Listener 
             }
         }
 
-        // USER follows the system's auto-rotate; the manifest locks portrait until then
-        requestedOrientation = if (config.allowRotation) {
-            ActivityInfo.SCREEN_ORIENTATION_USER
-        } else {
-            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-        }
+        applyAllowRotation()
         binding.homeScreenGrid.root.resizeGrid(
             newRowCount = homeGrid.rows,
             newColumnCount = homeGrid.columns
@@ -459,17 +454,41 @@ class MainActivity : SimpleActivity(), FlingListener, AppChangeMonitor.Listener 
     // Some systems turn the home screen to landscape although it asks for portrait, so the
     // "Allow rotation" switch would do nothing there. Looked at a moment later, once a rotation
     // the system does follow has had time to happen.
+    // A system update can end this, as Android 17 did on a Lenovo tablet: the home screen is then
+    // a portrait column on a landscape screen. It keeps turning as before, and the switch is back.
     private fun checkOrientationLock() {
-        if (config.allowRotation || config.orientationLockIgnored) {
+        if (config.allowRotation) {
             return
         }
 
         Handler(Looper.getMainLooper()).postDelayed({
             val resumed = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-            if (resumed && !config.allowRotation && isLandscape) {
+            if (!resumed || config.allowRotation) {
+                return@postDelayed
+            }
+
+            if (isLandscape) {
                 config.orientationLockIgnored = true
+            } else if (config.orientationLockIgnored && isPortraitOnLandscapeScreen()) {
+                config.orientationLockIgnored = false
+                config.allowRotation = true
+                applyAllowRotation()
             }
         }, ORIENTATION_LOCK_CHECK_DELAY)
+    }
+
+    private fun isPortraitOnLandscapeScreen(): Boolean {
+        val screen = realScreenSize
+        return !isLandscape && !isInMultiWindowMode && screen.x > screen.y
+    }
+
+    // USER follows the system's auto-rotate; the manifest locks portrait until then
+    private fun applyAllowRotation() {
+        requestedOrientation = if (config.allowRotation) {
+            ActivityInfo.SCREEN_ORIENTATION_USER
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
     }
 
     override fun onTouchEvent(event: MotionEvent?): Boolean {

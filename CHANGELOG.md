@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Home screen icons are only deleted when an app is uninstalled. Apps that are disabled or on an unmounted SD card keep their place and are shown greyed out until they are available again ([#69])
 
 ### Fixed
+- Fixed the home screen being stuck in a portrait column on a landscape screen, with no "Allow rotation" setting to change it, after a system update that no longer rotates it by itself
 - Fixed home screen labels being off-centre under their icons in landscape
 - Fixed home screen icons disappearing with few columns and many rows, e.g. 2 × 10 in landscape on tablets and foldables
 - microG can be launched from the app drawer again ([#114])
